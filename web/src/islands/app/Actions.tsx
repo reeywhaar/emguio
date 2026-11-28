@@ -18,6 +18,7 @@ import {
 } from "@app/api/actions/emailConfigs";
 import { getReading } from "@app/api/actions/reading";
 import { qk } from "@app/api/keys";
+import { AccountName } from "@app/islands/app/AccountName";
 import { labelOf, turnedOn } from "@app/islands/app/emailConfig";
 import type {
   EmailConfig,
@@ -575,7 +576,7 @@ function ElsewhereDialog({
             <section key={c.id} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="caps shrink-0 text-sm text-muted">
-                  {labelOf(c)}
+                  <AccountName config={c} />
                 </h3>
                 {/* Its address, when it goes by a name. */}
                 {c.name ? (

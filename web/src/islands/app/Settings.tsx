@@ -24,6 +24,7 @@ import { Dialog } from "@app/components/Dialog";
 import { ChevronMark, GripMark, WarnMark } from "@app/components/icons";
 import { useCarry } from "@app/islands/app/carry";
 import { ConfigForm } from "@app/islands/app/ConfigForm";
+import { AccountName } from "@app/islands/app/AccountName";
 import { draftOf, labelOf, serversOf } from "@app/islands/app/emailConfig";
 import { Link } from "@app/islands/app/Link";
 import { depthOf, labelOfMailbox } from "@app/islands/app/mailbox";
@@ -344,7 +345,9 @@ function Entry({
       ) : null}
       <span className={`min-w-0 flex-1 ${config.off ? "opacity-60" : ""}`}>
         <span className="flex items-center gap-1.5">
-          <span className="truncate">{labelOf(config)}</span>
+          <span className="truncate">
+            <AccountName config={config} />
+          </span>
           {config.off ? <Tag>Off</Tag> : null}
           {config.sync_error && !config.off ? (
             <span className="shrink-0 text-warn" title={config.sync_error}>

@@ -23,7 +23,7 @@ import { WarnMark } from "@app/components/icons";
 import { Choice } from "@app/components/Choice";
 import { Switch } from "@app/components/Switch";
 import { two } from "@app/format";
-import { labelOf } from "@app/islands/app/emailConfig";
+import { AccountName } from "@app/islands/app/AccountName";
 import { depthOf, labelOfMailbox } from "@app/islands/app/mailbox";
 import {
   enable,
@@ -637,7 +637,11 @@ function FoldersDialog({
       open={open}
       onClose={onClose}
       title="Notify from"
-      aside={<span className="truncate text-muted">{labelOf(config)}</span>}
+      aside={
+        <span className="truncate text-muted">
+          <AccountName config={config} />
+        </span>
+      }
       footer={
         <>
           {save.error ? (

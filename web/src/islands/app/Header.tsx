@@ -9,6 +9,7 @@ import { Dummy } from "@app/components/Dummy";
 import { OverflowMark, PlusMark, ProfileMark } from "@app/components/icons";
 import { Menu } from "@app/components/Menu";
 import { Wordmark } from "@app/components/Wordmark";
+import { AccountName } from "@app/islands/app/AccountName";
 import { labelOf, pick, turnedOn } from "@app/islands/app/emailConfig";
 import { markUnread } from "@app/islands/app/favicon";
 import { Link } from "@app/islands/app/Link";
@@ -323,7 +324,7 @@ function ConfigPicker({
         ) : (
           <>
             <span className="min-w-0 flex-1 truncate">
-              {current ? labelOf(current) : "Choose one"}
+              {current ? <AccountName config={current} /> : "Choose one"}
             </span>
             {elsewhere ? (
               <>
@@ -364,7 +365,9 @@ function Items({
       className={`${item} ${c.id === current?.id ? "bg-shade font-medium" : "hover:bg-shade"}`}
       onClick={close}
     >
-      <span className="min-w-0 flex-1 truncate">{labelOf(c)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        <AccountName config={c} />
+      </span>
       {c.name ? (
         <span className="truncate text-xs text-faint">{c.email}</span>
       ) : null}
