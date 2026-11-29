@@ -338,6 +338,23 @@ const names = (nav: ReturnType<typeof within>) =>
     .map((l: HTMLElement) => l.textContent?.split(",")[0]);
 
 describe("the mail view", () => {
+  // Which account's folders these are, by its address, once there is another to tell it from.
+  it("leaves the address unsaid with only one account", async () => {
+    mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);
+    const folders = await screen.findByRole("navigation", { name: "Folders" });
+    await within(folders).findByText("Inbox");
+    expect(screen.queryByText("misha@example.com")).toBeNull();
+  });
+
+  it("says the address above the folders with another account beside it", async () => {
+    getEmailConfigs.mockResolvedValue([
+      work,
+      { ...work, id: "ec_2", name: "Home", email: "home@example.com" },
+    ]);
+    mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);
+    await screen.findByText("misha@example.com");
+  });
+
   // A turned-off account's address says so, and points where it is turned on again.
   it("says an account is turned off rather than opening it", async () => {
     getEmailConfigs.mockResolvedValue([

@@ -188,6 +188,12 @@ function Folders({
     queryKey: qk.mailboxes(config.id),
     queryFn: () => getEmailConfigsByIdMailboxes(config.id),
   });
+  const configs = useQuery({
+    queryKey: qk.emailConfigs,
+    queryFn: getEmailConfigs,
+  });
+  // With one account there is nothing to tell it from: its address goes unsaid.
+  const several = configs.data ? turnedOn(configs.data).length > 1 : false;
   // The counts as the server said, moved by the actions pressed and not yet answered.
   const pending = usePending(config.id);
   const boxes = {
@@ -249,6 +255,15 @@ function Folders({
   return (
     <div className="flex min-h-0 flex-1">
       <aside className="hidden w-60 shrink-0 flex-col border-r border-line bg-surface md:flex">
+        {/* Which account's folders these are, by its address, whatever the header calls it. */}
+        {several ? (
+          <p
+            className="truncate px-4 pt-3 text-xs text-muted"
+            title={config.email}
+          >
+            {config.email}
+          </p>
+        ) : null}
         <nav
           aria-label="Folders"
           className="relative flex-1 overflow-y-auto p-2"
