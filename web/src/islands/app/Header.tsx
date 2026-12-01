@@ -15,6 +15,7 @@ import { markUnread } from "@app/islands/app/favicon";
 import { Link } from "@app/islands/app/Link";
 import { fit } from "@app/islands/app/overflow";
 import { paths, type Route } from "@app/islands/app/route";
+import { useMatches, WIDER_THAN_PHONE } from "@app/media";
 
 /**
  * The bar across the top: which email config is open, and who is signed in, which opens
@@ -243,7 +244,9 @@ function Accounts({
                 </Link>
               ),
             )}
-          {rest.length > 0 ? <Rest configs={rest} /> : null}
+          {rest.length > 0 ? (
+            <Rest rest={rest} all={configs} current={current} />
+          ) : null}
         </nav>
       ) : (
         <ConfigPicker configs={configs} current={current} />
@@ -252,9 +255,22 @@ function Accounts({
   );
 }
 
-/** The mail accounts there was no room for beside the others, marked while one has unread mail. */
-function Rest({ configs }: { configs: EmailConfig[] }) {
-  const unread = configs.some((c) => c.unseen > 0);
+/**
+ * The mail accounts there was no room for beside the others, marked while one has unread mail. On
+ * a phone it lists them all, in their order and the open one marked: which ones fit changes as
+ * another is opened, and a list that changed with it would never be where it was.
+ */
+function Rest({
+  rest,
+  all,
+  current,
+}: {
+  rest: EmailConfig[];
+  all: EmailConfig[];
+  current: EmailConfig | undefined;
+}) {
+  const phone = !useMatches(WIDER_THAN_PHONE);
+  const unread = rest.some((c) => c.unseen > 0);
   return (
     <Menu
       name="Other mail accounts"
@@ -278,7 +294,13 @@ function Rest({ configs }: { configs: EmailConfig[] }) {
         </>
       }
     >
-      {(close) => <Items configs={configs} close={close} />}
+      {(close) =>
+        phone ? (
+          <Items configs={all} current={current} close={close} />
+        ) : (
+          <Items configs={rest} close={close} />
+        )
+      }
     </Menu>
   );
 }

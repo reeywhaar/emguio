@@ -285,6 +285,39 @@ describe("the application", () => {
   });
 
   // The open one and as many as fit beside a button for the rest; the open one stays in the row.
+  // On a phone the button lists them all, the open one marked, so the list stays as it was.
+  it("lists every account behind the button on a phone", async () => {
+    getEmailConfigs.mockResolvedValue([
+      config("ec_1", "Work"),
+      config("ec_2", "Home"),
+      config("ec_3", "Shop"),
+    ]);
+    const width = window.innerWidth;
+    window.innerWidth = 390;
+    const restore = measuring(250);
+    try {
+      mount(<App />);
+      await screen.findByRole("heading", { name: "Inbox of ec_1" });
+      fireEvent.click(
+        await row().findByRole("button", { name: /^Other mail accounts/ }),
+      );
+      const menu = within(await screen.findByRole("menu"));
+      expect(menu.getAllByRole("menuitem").map((l) => l.textContent)).toEqual([
+        "Workwork@example.com",
+        "Homehome@example.com",
+        "Shopshop@example.com",
+      ]);
+      expect(
+        menu
+          .getByRole("menuitem", { name: /^Work/ })
+          .getAttribute("aria-current"),
+      ).toBe("page");
+    } finally {
+      restore();
+      window.innerWidth = width;
+    }
+  });
+
   it("puts the mail accounts that do not fit behind a button", async () => {
     getEmailConfigs.mockResolvedValue([
       config("ec_1", "Work"),
