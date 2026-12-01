@@ -18,7 +18,7 @@ import { Button } from "@app/components/Button";
 import { Dummy } from "@app/components/Dummy";
 import type { Point } from "@app/components/Menu";
 import { Tag } from "@app/components/Tag";
-import { Paperclip, Star } from "@app/components/icons";
+import { MoreMark, Paperclip, Star } from "@app/components/icons";
 import { full, when } from "@app/format";
 import { Link } from "@app/islands/app/Link";
 import { CURSOR, endDrag, startDrag } from "@app/islands/app/drag";
@@ -187,6 +187,15 @@ export function MessageList({
     pending,
   );
 
+  // A row's menu, opened by a right click or its …: a selected row stands for the selection, any
+  // other for itself.
+  const menuAt = (m: Message, at: Point) => {
+    const ids = select?.selected.has(m.id)
+      ? messages.filter((x) => select.selected.has(x.id)).map((x) => x.id)
+      : [m.id];
+    setMenu({ ids, at });
+  };
+
   // A click toggles one row; a Shift-click sets every row from the last one toggled to this one
   // the way this one goes.
   const toggle = (id: string, range: boolean) => {
@@ -230,15 +239,10 @@ export function MessageList({
               selected={select ? select.selected.has(m.id) : undefined}
               onToggle={select ? (range) => toggle(m.id, range) : undefined}
               onMenu={(e) => {
-                // A selected row stands for the selection; any other, itself.
                 e.preventDefault();
-                const ids = select?.selected.has(m.id)
-                  ? messages
-                      .filter((x) => select.selected.has(x.id))
-                      .map((x) => x.id)
-                  : [m.id];
-                setMenu({ ids, at: { x: e.clientX, y: e.clientY } });
+                menuAt(m, { x: e.clientX, y: e.clientY });
               }}
+              onMore={cursor ? undefined : (at) => menuAt(m, at)}
               onDrag={
                 cursor
                   ? (e) => {
@@ -362,6 +366,7 @@ function Row({
   onToggle,
   onDrag,
   onMenu,
+  onMore,
 }: {
   config: string;
   mailbox: Mailbox;
@@ -379,6 +384,11 @@ function Row({
   onDrag?: (e: DragEvent) => void;
   /** A right click on it, for its menu. */
   onMenu?: (e: MouseEvent) => void;
+  /**
+   * Set where there is no right click to ask with, a touch screen: a … at its corner opens its
+   * menu there.
+   */
+  onMore?: (at: Point) => void;
 }) {
   const unread = !m.seen;
   const who = counterpart(mailbox, m);
@@ -422,7 +432,9 @@ function Row({
       </div>
       {/* With no subject, its text takes the subject's line and the next. */}
       {bare ? null : (
-        <p className={`truncate text-sm ${unread ? "text-fg" : "text-muted"}`}>
+        <p
+          className={`truncate text-sm ${unread ? "text-fg" : "text-muted"} ${onMore ? "pr-8" : ""}`}
+        >
           <Subject subject={m.subject} />
         </p>
       )}
@@ -433,17 +445,19 @@ function Row({
       ) : null}
       {bare ? (
         <p
-          className={`line-clamp-2 text-sm wrap-anywhere ${unread ? "text-fg" : "text-muted"}`}
+          className={`line-clamp-2 text-sm wrap-anywhere ${unread ? "text-fg" : "text-muted"} ${onMore ? "pr-8" : ""}`}
         >
           {m.preview}
         </p>
       ) : m.preview ? (
-        <p className="truncate text-sm text-faint">{m.preview}</p>
+        <p className={`truncate text-sm text-faint ${onMore ? "pr-8" : ""}`}>
+          {m.preview}
+        </p>
       ) : null}
     </div>
   );
   return (
-    <li className="border-b border-line" onContextMenu={onMenu}>
+    <li className="relative border-b border-line" onContextMenu={onMenu}>
       {onToggle ? (
         // The column with the checkbox selects; the rest opens the message, as it does when not
         // selecting.
@@ -484,6 +498,20 @@ function Row({
           {body}
         </Link>
       )}
+      {onMore ? (
+        <button
+          type="button"
+          aria-label="Message actions"
+          aria-haspopup="menu"
+          className="absolute right-1 bottom-1 rounded-md p-1.5 text-muted hover:bg-shade"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            onMore({ x: r.left, y: r.bottom });
+          }}
+        >
+          <MoreMark />
+        </button>
+      ) : null}
     </li>
   );
 }

@@ -377,6 +377,20 @@ describe("the mail view", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  // Where there is no right click, a touch screen's, each row has a … that opens the same menu.
+  it("opens a message's menu from its … on a touch screen", async () => {
+    getMessages.mockResolvedValue({
+      messages: [message("m_1", "First"), message("m_2", "Second")],
+    });
+    mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);
+    const row = (await screen.findByText("Second")).closest("li")!;
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Message actions" }),
+    );
+    const menu = within(await screen.findByRole("menu", { name: "Message" }));
+    menu.getByRole("menuitem", { name: "Move to…" });
+  });
+
   // On one of a selection it stands for all of it; Move to… picks the folder in a dialog.
   it("acts on the whole selection from a selected row's menu", async () => {
     getMessages.mockResolvedValue({
