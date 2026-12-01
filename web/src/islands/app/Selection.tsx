@@ -3,9 +3,8 @@ import type { InfiniteData } from "@tanstack/react-query";
 
 import { useCached } from "@app/api/cached";
 import { qk } from "@app/api/keys";
-import type { JobDraft, Mailbox, Message, MessagePage } from "@app/api/types";
+import type { Mailbox, MessagePage } from "@app/api/types";
 import { Button, buttonLook } from "@app/components/Button";
-import { useConfirm } from "@app/components/Confirm";
 import {
   ArchiveMark,
   Cross,
@@ -16,15 +15,8 @@ import {
   StarMark,
   TrashMark,
 } from "@app/components/icons";
-import {
-  Action,
-  MovePicker,
-  targets,
-  moveJobs,
-  useArchiveTo,
-  useReadOn,
-} from "@app/islands/app/Actions";
-import { useAsk } from "@app/islands/app/ask";
+import { Action, MovePicker } from "@app/islands/app/Actions";
+import { useBulk } from "@app/islands/app/bulk";
 import { Menu, MenuItem } from "@app/components/Menu";
 import { useExportMail } from "@app/islands/app/Exports";
 import { ImportDialog } from "@app/islands/app/ImportDialog";
@@ -52,8 +44,6 @@ export function Selection({
   change: (next: Set<string>) => void;
   done: () => void;
 }) {
-  const ask = useAsk(config);
-  const confirm = useConfirm();
   const pending = usePending(config);
   const listed = useCached<InfiniteData<MessagePage>>(
     qk.messages(config, mailbox.id, q),
@@ -66,77 +56,21 @@ export function Selection({
   );
   const chosen = rows.filter((m) => selected.has(m.id));
   const all = rows.length > 0 && chosen.length === rows.length;
-  const to = targets(boxes, mailbox, useArchiveTo(config));
-  const readOn = useReadOn(config);
   const none = chosen.length === 0;
   const exportMail = useExportMail(config);
   const [importing, setImporting] = useState({ open: false, opened: 0 });
-
-  const job = (
-    m: Message,
-    what: Pick<JobDraft, "kind"> & Partial<JobDraft>,
-  ) => ({
-    email_config: config,
-    mailbox: mailbox.id,
-    message: m.id,
-    value: false,
-    target: "",
-    seen: m.seen,
-    label: m.subject,
-    ...what,
-  });
   // The rows moved away had focus.
   const allBox = useRef<HTMLInputElement | null>(null);
-  const moveAll = (dest: Mailbox | null, elsewhere = false, read = false) => {
-    ask(
-      dest
-        ? moveJobs(config, mailbox, chosen, dest, { elsewhere, read })
-        : chosen.map((m) => job(m, { kind: "delete" })),
-    );
-    change(new Set());
-    allBox.current?.focus();
-  };
-  const remove = async () => {
-    if (to.trash) return moveAll(to.trash, false, readOn.trash);
-    const n = chosen.length;
-    const yes = await confirm({
-      title:
-        n === 1
-          ? "Delete this message for good?"
-          : `Delete ${n} messages for good?`,
-      message:
-        mailbox.special_use === "trash"
-          ? "They are removed from the server and cannot be brought back."
-          : "This server has no Trash folder, so they cannot be brought back.",
-      confirm: "Delete forever",
-      danger: true,
-    });
-    if (yes) moveAll(null);
-  };
-  // Read if any is unread, else unread; starred if any is not, else not: what a mixed
-  // selection most likely means.
-  const unread = chosen.some((m) => !m.seen);
-  const unstarred = chosen.some((m) => !m.flagged);
-  const act = {
-    archive: to.archive
-      ? () => moveAll(to.archive!, false, readOn.archive)
-      : undefined,
-    remove,
-    spam: to.spam ? () => moveAll(to.spam!, false, readOn.junk) : undefined,
-    notSpam: to.notSpam ? () => moveAll(to.notSpam!) : undefined,
-    star: () =>
-      ask(
-        chosen
-          .filter((m) => !unstarred || !m.flagged)
-          .map((m) => job(m, { kind: "flagged", value: unstarred })),
-      ),
-    seen: () =>
-      ask(
-        chosen
-          .filter((m) => !unread || !m.seen)
-          .map((m) => job(m, { kind: "seen", value: unread })),
-      ),
-  };
+  const { act, forever, unread, unstarred, moveTo } = useBulk({
+    config,
+    mailbox,
+    boxes,
+    messages: chosen,
+    after: () => {
+      change(new Set());
+      allBox.current?.focus();
+    },
+  });
 
   const latest = useRef({ act, none, done });
   latest.current = { act, none, done };
@@ -206,7 +140,7 @@ export function Selection({
         </Action>
       ) : null}
       <Action
-        label={to.trash ? "Delete" : "Delete forever…"}
+        label={forever ? "Delete forever…" : "Delete"}
         keyName="#"
         disabled={none}
         onClick={act.remove}
@@ -249,8 +183,8 @@ export function Selection({
         boxes={boxes}
         current={mailbox}
         disabled={none}
-        onMove={moveAll}
-        onTransfer={(dest) => moveAll(dest, true)}
+        onMove={moveTo}
+        onTransfer={(dest) => moveTo(dest, true)}
       />
       {/* What is done seldom, in a menu rather than as more icons. */}
       <Menu

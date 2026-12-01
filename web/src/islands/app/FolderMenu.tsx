@@ -16,7 +16,13 @@ import type { Mailbox, MessagePage } from "@app/api/types";
 import { buttonLook } from "@app/components/Button";
 import { useConfirm } from "@app/components/Confirm";
 import { MoreMark } from "@app/components/icons";
-import { Menu, MenuItem, MenuSeparator } from "@app/components/Menu";
+import {
+  ContextMenu,
+  Menu,
+  MenuItem,
+  MenuSeparator,
+  type Point,
+} from "@app/components/Menu";
 import { useReadOn } from "@app/islands/app/Actions";
 import { useExportMail } from "@app/islands/app/Exports";
 import { ImportDialog } from "@app/islands/app/ImportDialog";
@@ -30,12 +36,67 @@ const OLD = 30;
 
 const messages = (n: number) => (n === 1 ? "1 message" : `${n} messages`);
 
+/** A folder's menu, behind the … beside its name above the list. */
+export function FolderMenu(props: {
+  config: string;
+  boxes: Mailbox[];
+  folder: Mailbox;
+}) {
+  const f = useFolderActions(props);
+  return (
+    <>
+      <Menu
+        name="Folder"
+        title="Folder"
+        chevron={false}
+        end
+        look={buttonLook("quiet", "bar")}
+        disabled={f.busy}
+        label={<MoreMark />}
+      >
+        {f.items}
+      </Menu>
+      {f.dialogs}
+    </>
+  );
+}
+
+/** A folder's menu at the pointer, a right click on it in the list: the same as its … opens. */
+export function FolderContextMenu({
+  at,
+  onClose,
+  ...props
+}: {
+  config: string;
+  boxes: Mailbox[];
+  folder: Mailbox;
+  /** Where it was asked for; null once closed, while what it opened stays open. */
+  at: Point | null;
+  onClose: () => void;
+}) {
+  const f = useFolderActions(props);
+  return (
+    <>
+      {at ? (
+        <ContextMenu
+          at={at}
+          label={labelOfMailbox(props.folder)}
+          onClose={onClose}
+        >
+          {f.items}
+        </ContextMenu>
+      ) : null}
+      {f.dialogs}
+    </>
+  );
+}
+
 /**
  * What can be done to a folder: all of it marked read, exported or mail imported into it, its old
- * mail deleted, and one of the user's own renamed or moved, or deleted once empty. See
- * docs/reading.md.
+ * mail deleted, and one of the user's own renamed or moved, or deleted once empty. The items for a
+ * menu, and the dialogs they open, which stay open after it closes. See docs/reading.md.
  */
-export function FolderMenu({
+function useFolderActions({
   config,
   boxes,
   folder,
@@ -156,7 +217,15 @@ export function FolderMenu({
       );
       void client.invalidateQueries({ queryKey: qk.mailboxes(config) });
       void client.invalidateQueries({ queryKey: qk.lists(config) });
-      go(paths.mail(config));
+      // Out of it, or of a folder that was inside it; from elsewhere, nowhere.
+      const gone = [folder, ...boxes.filter((mb) => within(mb, folder))];
+      if (
+        gone.some((mb) =>
+          window.location.pathname.startsWith(paths.mail(config, mb.id)),
+        )
+      ) {
+        go(paths.mail(config));
+      }
     },
     onError: async (err) => {
       // It held more than was counted: asked again, with what the server says it holds.
@@ -208,89 +277,79 @@ export function FolderMenu({
     }
   };
 
-  return (
+  const items = (close: () => void) => (
     <>
-      <Menu
-        name="Folder"
-        title="Folder"
-        chevron={false}
-        end
-        look={buttonLook("quiet", "bar")}
-        disabled={remove.isPending}
-        label={<MoreMark />}
+      <MenuItem
+        disabled={folder.unseen === 0 || read.isPending}
+        onClick={() => {
+          close();
+          read.mutate();
+        }}
       >
-        {(close) => (
-          <>
-            <MenuItem
-              disabled={folder.unseen === 0 || read.isPending}
-              onClick={() => {
-                close();
-                read.mutate();
-              }}
-            >
-              Mark all as read
-            </MenuItem>
-            <MenuItem
-              disabled={folder.messages === 0 || deleteOld.isPending}
-              onClick={() => {
-                close();
-                void askOld();
-              }}
-            >
-              Delete old mail…
-            </MenuItem>
-            {own ? (
-              <>
-                <MenuItem
-                  onClick={() => {
-                    close();
-                    setOpened((n) => n + 1);
-                    setEditing(true);
-                  }}
-                >
-                  Rename or move…
-                </MenuItem>
-                <MenuItem
-                  danger
-                  onClick={() => {
-                    close();
-                    void drop();
-                  }}
-                >
-                  Delete…
-                </MenuItem>
-              </>
-            ) : null}
-            <MenuSeparator />
-            {(["mbox", "eml"] as const).map((format) => (
-              <MenuItem
-                key={format}
-                disabled={!folder.selectable && !nested}
-                onClick={() => {
-                  close();
-                  exportMail.mutate({
-                    mailbox: folder.id,
-                    format,
-                    messages: [],
-                    subfolders: nested,
-                  });
-                }}
-              >
-                Export as {format}
-              </MenuItem>
-            ))}
-            <MenuItem
-              disabled={!folder.selectable}
-              onClick={() => {
-                close();
-                setImporting((x) => ({ open: true, opened: x.opened + 1 }));
-              }}
-            >
-              Import mail…
-            </MenuItem>
-          </>
-        )}
-      </Menu>
+        Mark all as read
+      </MenuItem>
+      <MenuItem
+        disabled={folder.messages === 0 || deleteOld.isPending}
+        onClick={() => {
+          close();
+          void askOld();
+        }}
+      >
+        Delete old mail…
+      </MenuItem>
+      {own ? (
+        <>
+          <MenuItem
+            onClick={() => {
+              close();
+              setOpened((n) => n + 1);
+              setEditing(true);
+            }}
+          >
+            Rename or move…
+          </MenuItem>
+          <MenuItem
+            danger
+            onClick={() => {
+              close();
+              void drop();
+            }}
+          >
+            Delete…
+          </MenuItem>
+        </>
+      ) : null}
+      <MenuSeparator />
+      {(["mbox", "eml"] as const).map((format) => (
+        <MenuItem
+          key={format}
+          disabled={!folder.selectable && !nested}
+          onClick={() => {
+            close();
+            exportMail.mutate({
+              mailbox: folder.id,
+              format,
+              messages: [],
+              subfolders: nested,
+            });
+          }}
+        >
+          Export as {format}
+        </MenuItem>
+      ))}
+      <MenuItem
+        disabled={!folder.selectable}
+        onClick={() => {
+          close();
+          setImporting((x) => ({ open: true, opened: x.opened + 1 }));
+        }}
+      >
+        Import mail…
+      </MenuItem>
+    </>
+  );
+  const dialogs = (
+    <>
       {importing.opened > 0 ? (
         <ImportDialog
           key={importing.opened}
@@ -311,4 +370,5 @@ export function FolderMenu({
       />
     </>
   );
+  return { items, dialogs, busy: remove.isPending };
 }

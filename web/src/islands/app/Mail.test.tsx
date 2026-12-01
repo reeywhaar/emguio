@@ -338,6 +338,96 @@ const names = (nav: ReturnType<typeof within>) =>
     .map((l: HTMLElement) => l.textContent?.split(",")[0]);
 
 describe("the mail view", () => {
+  // A right click on a message opens its menu: what its buttons do, done to it alone.
+  it("opens a message's menu on a right click, and acts on it", async () => {
+    getEmailConfigsByIdMailboxes.mockResolvedValue([
+      ...boxes,
+      box("mb_archive", ["Archive"], "archive"),
+    ]);
+    getMessages.mockResolvedValue({
+      messages: [
+        message("m_1", "First", { seen: false }),
+        message("m_2", "Second"),
+      ],
+    });
+    postJob.mockImplementation(take);
+    mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);
+    const row = (await screen.findByText("First")).closest("li")!;
+    fireEvent.contextMenu(row, { clientX: 40, clientY: 60 });
+    const menu = within(await screen.findByRole("menu", { name: "Message" }));
+    // No Trash here, so deleting is for good.
+    expect(menu.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Archive",
+      "Delete forever…",
+      "Star",
+      "Mark as read",
+      "Move to…",
+      "Export as mbox",
+      "Export as eml",
+    ]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "Archive" }));
+    await waitFor(() => expect(postJobsRequest).toHaveBeenCalledTimes(1));
+    expect(
+      (postJobsRequest.mock.calls[0]![0] as JobDraft[]).map((j) => [
+        j.message,
+        j.kind,
+        j.target,
+      ]),
+    ).toEqual([["m_1", "move", "mb_archive"]]);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  // On one of a selection it stands for all of it; Move to… picks the folder in a dialog.
+  it("acts on the whole selection from a selected row's menu", async () => {
+    getMessages.mockResolvedValue({
+      messages: [message("m_1", "First"), message("m_2", "Second")],
+    });
+    postJob.mockImplementation(take);
+    await start();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    const row = screen.getByText("Second").closest("li")!;
+    fireEvent.contextMenu(row);
+    const menu = within(
+      await screen.findByRole("menu", { name: "2 messages" }),
+    );
+    menu.getByRole("menuitem", { name: "Export selected as mbox" });
+    fireEvent.click(menu.getByRole("menuitem", { name: "Move to…" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Work" }));
+    await waitFor(() => expect(postJobsRequest).toHaveBeenCalledTimes(1));
+    expect(
+      (postJobsRequest.mock.calls[0]![0] as JobDraft[]).map((j) => [
+        j.message,
+        j.target,
+      ]),
+    ).toEqual([
+      ["m_1", "mb_work"],
+      ["m_2", "mb_work"],
+    ]);
+  });
+
+  // A right click on a folder in the list opens what its … does.
+  it("opens a folder's menu on a right click", async () => {
+    mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);
+    const folders = await screen.findByRole("navigation", { name: "Folders" });
+    const row = (await within(folders).findByText("Work")).closest("li")!;
+    fireEvent.contextMenu(row, { clientX: 20, clientY: 200 });
+    const menu = within(await screen.findByRole("menu", { name: "Work" }));
+    expect(menu.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Mark all as read",
+      "Delete old mail…",
+      "Rename or move…",
+      "Delete…",
+      "Export as mbox",
+      "Export as eml",
+      "Import mail…",
+    ]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "Rename or move…" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    dialog.getByRole("heading", { name: "Rename or move folder" });
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   // Which account's folders these are, by its address, once there is another to tell it from.
   it("leaves the address unsaid with only one account", async () => {
     mount(<Mail named="ec_1" mailbox="mb_inbox" message={null} />);

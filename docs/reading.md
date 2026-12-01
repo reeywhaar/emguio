@@ -68,7 +68,8 @@ than read as nesting, which is what choosing where it goes is for, and so is one
 has.
 
 Every folder has a menu beside its name above the list, a dropdown of commands rather than a
-select, whose first line would be the folder's name. It marks all of the folder read, and a
+select, whose first line would be the folder's name. A right click on a folder in the folder list
+opens the same menu at the pointer, for that folder. It marks all of the folder read, and a
 folder of the user's own — none of the server's, which keep their names and places — is renamed
 or moved there, in the same dialog, and deleted. Renaming is
 `RENAME`, and so is moving, into another folder or to the top: what is inside goes with it. Here
@@ -193,6 +194,11 @@ goes back to opening messages.
 
 An action on a selection is one request, a job for each message, drawn like any other and done
 together on the server.
+
+A right click on a message opens a menu of the same actions at the pointer, done to that message,
+or to all of the selection when it is one of it: archive, delete, spam, star, read, Move to… — a
+dialog of the folders, then another account's, since a menu cannot hold the folder select — and
+exporting. The selection's buttons and the menu run the same code, so the two never differ.
 Star and read follow the selection: a single unstarred or unread message makes the button star
 or mark read, and only the messages that need it are asked about. Deleting from Trash, or on a
 server with none, asks first how many go for good.

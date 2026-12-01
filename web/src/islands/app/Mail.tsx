@@ -66,7 +66,8 @@ import {
 import { Link } from "@app/islands/app/Link";
 import { EmptyFolder, emptied } from "@app/islands/app/EmptyFolder";
 import { FolderDialog } from "@app/islands/app/FolderDialog";
-import { FolderMenu } from "@app/islands/app/FolderMenu";
+import type { Point } from "@app/components/Menu";
+import { FolderContextMenu, FolderMenu } from "@app/islands/app/FolderMenu";
 import {
   arranged,
   besideOf,
@@ -526,6 +527,12 @@ function FolderList({
       go(paths.mail(config, d.mailbox.id, undefined, d.q));
     }
   };
+  // The folder a right click opened its menu for, and where; at goes when the menu closes, and the
+  // folder stays while what the menu opened is open.
+  const [menu, setMenu] = useState<{ id: string; at: Point | null } | null>(
+    null,
+  );
+  const menuOf = menu && boxes.find((mb) => mb.id === menu.id);
   // The folder being carried, and the one beside it that it would go before or after.
   const [carrying, setCarrying] = useState<string | null>(null);
   const [onto, setOnto] = useState<string | null>(null);
@@ -609,6 +616,10 @@ function FolderList({
           ) : null}
           <li
             className={`relative ${carried && (mb === carried || within(mb, carried)) ? "opacity-40" : ""}`}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setMenu({ id: mb.id, at: { x: e.clientX, y: e.clientY } });
+            }}
           >
             <FolderLink
               config={config}
@@ -634,6 +645,16 @@ function FolderList({
       <li>
         <MakeFolder config={config} boxes={boxes} onMade={onPick} />
       </li>
+      {menuOf ? (
+        <FolderContextMenu
+          key={menuOf.id}
+          config={config}
+          boxes={boxes}
+          folder={menuOf}
+          at={menu?.at ?? null}
+          onClose={() => setMenu((was) => was && { ...was, at: null })}
+        />
+      ) : null}
     </ul>
   );
 }

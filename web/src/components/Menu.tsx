@@ -111,6 +111,68 @@ export function Menu({
   );
 }
 
+/** Where a right click asked for a menu, in the window. */
+export type Point = { x: number; y: number };
+
+/**
+ * A menu at the pointer, what a right click on something opens: the same items its button opens,
+ * so either way reaches them. Kept inside the window, and closed as Menu closes: on a choice, on
+ * Escape, on a press anywhere else.
+ */
+export function ContextMenu({
+  at,
+  label,
+  onClose,
+  children,
+}: {
+  at: Point;
+  /** What it is the menu of, for a screen reader. */
+  label: string;
+  onClose: () => void;
+  children: (close: () => void) => ReactNode;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const { width, height } = el.getBoundingClientRect();
+    const room = document.documentElement;
+    el.style.left = `${Math.max(EDGE, Math.min(at.x, room.clientWidth - EDGE - width))}px`;
+    el.style.top = `${Math.max(EDGE, Math.min(at.y, room.clientHeight - EDGE - height))}px`;
+  }, [at]);
+  useEffect(() => {
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [onClose]);
+  return (
+    <>
+      {/* A press outside lands here and nowhere else; so does another right click. */}
+      <div
+        data-veil
+        aria-hidden="true"
+        className="fixed inset-0 z-30"
+        onClick={onClose}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onClose();
+        }}
+      />
+      <div
+        ref={list}
+        role="menu"
+        aria-label={label}
+        style={{ left: at.x, top: at.y }}
+        className="fixed z-40 flex max-h-[70dvh] w-max max-w-[calc(100vw-2rem)] min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-bg p-1 shadow-lg"
+      >
+        {children(onClose)}
+      </div>
+    </>
+  );
+}
+
 /** A line between groups of a menu's items. */
 export function MenuSeparator() {
   return <div role="separator" className="-mx-1 my-1 h-px bg-line" />;

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+} from "react";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 
 import {
@@ -10,12 +16,14 @@ import { messageOf } from "@app/api/transport";
 import type { Mailbox, Message } from "@app/api/types";
 import { Button } from "@app/components/Button";
 import { Dummy } from "@app/components/Dummy";
+import type { Point } from "@app/components/Menu";
 import { Tag } from "@app/components/Tag";
 import { Paperclip, Star } from "@app/components/icons";
 import { full, when } from "@app/format";
 import { Link } from "@app/islands/app/Link";
 import { CURSOR, endDrag, startDrag } from "@app/islands/app/drag";
 import { counterpart } from "@app/islands/app/mailbox";
+import { MessageContextMenu } from "@app/islands/app/MessageMenu";
 import { listWithPending, usePending } from "@app/islands/app/pending";
 import { paths } from "@app/islands/app/route";
 import { textOf, unreadOnly } from "@app/islands/app/Search";
@@ -148,6 +156,11 @@ export function MessageList({
 
   const selecting = Boolean(select);
   const cursor = useMatches(CURSOR);
+  // The messages a right click opened a menu for, and where; at goes when the menu closes, and
+  // they stay while what it opened is open.
+  const [menu, setMenu] = useState<{ ids: string[]; at: Point | null } | null>(
+    null,
+  );
   // The first row in sight takes focus, and the list stays where it was scrolled to.
   useEffect(() => {
     const box = scroller.current;
@@ -216,6 +229,16 @@ export function MessageList({
               conversation={conversations[m.id]}
               selected={select ? select.selected.has(m.id) : undefined}
               onToggle={select ? (range) => toggle(m.id, range) : undefined}
+              onMenu={(e) => {
+                // A selected row stands for the selection; any other, itself.
+                e.preventDefault();
+                const ids = select?.selected.has(m.id)
+                  ? messages
+                      .filter((x) => select.selected.has(x.id))
+                      .map((x) => x.id)
+                  : [m.id];
+                setMenu({ ids, at: { x: e.clientX, y: e.clientY } });
+              }}
               onDrag={
                 cursor
                   ? (e) => {
@@ -247,6 +270,23 @@ export function MessageList({
               : "No messages here."}
         </p>
       )}
+      {menu ? (
+        <MessageContextMenu
+          key={menu.ids.join(" ")}
+          config={config}
+          mailbox={mailbox}
+          q={q}
+          messages={messages.filter((m) => menu.ids.includes(m.id))}
+          open={open}
+          at={menu.at}
+          onClose={() => setMenu((was) => was && { ...was, at: null })}
+          onMoved={() => {
+            if (select && menu.ids.some((id) => select.selected.has(id))) {
+              select.change(new Set());
+            }
+          }}
+        />
+      ) : null}
       <div ref={end}>
         {pages.error ? (
           <div className="flex flex-col items-center gap-2 px-2 py-4 text-center">
@@ -321,6 +361,7 @@ function Row({
   selected,
   onToggle,
   onDrag,
+  onMenu,
 }: {
   config: string;
   mailbox: Mailbox;
@@ -336,6 +377,8 @@ function Row({
   onToggle?: (range: boolean) => void;
   /** Set where a mouse can drag it onto a folder. */
   onDrag?: (e: DragEvent) => void;
+  /** A right click on it, for its menu. */
+  onMenu?: (e: MouseEvent) => void;
 }) {
   const unread = !m.seen;
   const who = counterpart(mailbox, m);
@@ -400,7 +443,7 @@ function Row({
     </div>
   );
   return (
-    <li className="border-b border-line">
+    <li className="border-b border-line" onContextMenu={onMenu}>
       {onToggle ? (
         // The column with the checkbox selects; the rest opens the message, as it does when not
         // selecting.

@@ -548,6 +548,77 @@ export function MovePicker({
   );
 }
 
+/**
+ * Where messages go, picked from a list rather than a select, for a menu that cannot hold one:
+ * this account's folders, then another account's.
+ */
+export function MoveDialog({
+  config,
+  boxes,
+  current,
+  open,
+  onClose,
+  onMove,
+  onTransfer,
+}: {
+  config: string;
+  boxes: Mailbox[];
+  current: Mailbox;
+  open: boolean;
+  onClose: () => void;
+  onMove: (to: Mailbox) => void;
+  onTransfer: (to: Mailbox) => void;
+}) {
+  const [away, setAway] = useState(false);
+  const others = boxes.filter((mb) => takes(mb) && mb.id !== current.id);
+  const configs = useQuery({
+    queryKey: qk.emailConfigs,
+    queryFn: getEmailConfigs,
+  });
+  const accounts = turnedOn(configs.data ?? []).filter((c) => c.id !== config);
+  return (
+    <>
+      <Dialog open={open && !away} onClose={onClose} title="Move to">
+        <div className="flex flex-col gap-3">
+          <ul aria-label="Folders" className="flex flex-col">
+            {others.map((mb) => (
+              <li key={mb.id}>
+                <button
+                  type="button"
+                  onClick={() => onMove(mb)}
+                  className="flex min-h-8 w-full items-center rounded-md px-2 text-left text-sm hover:bg-shade"
+                  style={{ paddingLeft: `${0.5 + depthOf(mb) * 0.875}rem` }}
+                >
+                  {labelOfMailbox(mb)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {accounts.length > 0 ? (
+            <div>
+              <Button size="bar" onClick={() => setAway(true)}>
+                Another account…
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </Dialog>
+      <ElsewhereDialog
+        accounts={accounts}
+        open={open && away}
+        onClose={() => {
+          setAway(false);
+          onClose();
+        }}
+        onPick={(to) => {
+          setAway(false);
+          onTransfer(to);
+        }}
+      />
+    </>
+  );
+}
+
 /** The user's other accounts and their folders, to move to one: each account's under its name. */
 function ElsewhereDialog({
   accounts,
