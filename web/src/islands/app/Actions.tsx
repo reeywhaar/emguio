@@ -31,6 +31,7 @@ import { Button, buttonLook } from "@app/components/Button";
 import { useConfirm } from "@app/components/Confirm";
 import { Dialog } from "@app/components/Dialog";
 import { Dummy } from "@app/components/Dummy";
+import { Menu, MenuItem, MenuSeparator } from "@app/components/Menu";
 import {
   ArchiveMark,
   FolderMark,
@@ -410,10 +411,6 @@ export function Action({
   );
 }
 
-/** The picker's choices that make a folder to move to, and that move to another account. */
-const NEW = "new";
-const ELSEWHERE = "elsewhere";
-
 /** Where mail can be put: selectable, and not Scheduled, which the server refuses mail in. */
 export const takes = (mb: Mailbox) =>
   mb.selectable && mb.special_use !== "scheduled";
@@ -457,8 +454,8 @@ export function moveJobs(
 
 /**
  * Every other folder a message can be moved to, or a new one, and, with another account to move
- * it to, a dialog of theirs: the platform's own list, laid over a button that looks like the
- * others, so on a phone it is the system's picker and in a row of actions it is one more icon.
+ * it to, a dialog of theirs: a menu behind one more icon in a row of actions, with the folders
+ * indented as a tree, which the platform's own select would drop.
  */
 export function MovePicker({
   config,
@@ -488,40 +485,52 @@ export function MovePicker({
   const accounts = turnedOn(configs.data ?? []).filter((c) => c.id !== config);
   return (
     <>
-      <label
+      <Menu
+        name="Move to folder"
         title="Move to folder"
-        className={`${buttonLook("quiet", "bar")} relative focus-within:ring-1 focus-within:ring-brand ${disabled ? "opacity-50" : ""}`}
+        chevron={false}
+        end
+        look={buttonLook("quiet", "bar")}
+        disabled={disabled}
+        label={<FolderMark />}
       >
-        <FolderMark />
-        <select
-          aria-label="Move to folder"
-          className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-          value=""
-          disabled={disabled}
-          onChange={(e) => {
-            if (e.target.value === NEW) {
-              setOpened((n) => n + 1);
-              setMaking(true);
-              return;
-            }
-            if (e.target.value === ELSEWHERE) return setAway(true);
-            const dest = others.find((mb) => mb.id === e.target.value);
-            if (dest) onMove(dest);
-          }}
-        >
-          <option value="">Move to…</option>
-          {others.map((mb) => (
-            <option key={mb.id} value={mb.id}>
-              {" ".repeat(depthOf(mb))}
-              {labelOfMailbox(mb)}
-            </option>
-          ))}
-          <option value={NEW}>New folder…</option>
-          {accounts.length > 0 ? (
-            <option value={ELSEWHERE}>Another account…</option>
-          ) : null}
-        </select>
-      </label>
+        {(close) => (
+          <>
+            {others.map((mb) => (
+              <MenuItem
+                key={mb.id}
+                depth={depthOf(mb)}
+                onClick={() => {
+                  close();
+                  onMove(mb);
+                }}
+              >
+                {labelOfMailbox(mb)}
+              </MenuItem>
+            ))}
+            <MenuSeparator />
+            <MenuItem
+              onClick={() => {
+                close();
+                setOpened((n) => n + 1);
+                setMaking(true);
+              }}
+            >
+              New folder…
+            </MenuItem>
+            {accounts.length > 0 ? (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  setAway(true);
+                }}
+              >
+                Another account…
+              </MenuItem>
+            ) : null}
+          </>
+        )}
+      </Menu>
       <ElsewhereDialog
         accounts={accounts}
         open={away}
@@ -531,7 +540,6 @@ export function MovePicker({
           onTransfer(to);
         }}
       />
-      {/* Beside the picker rather than in it: a click inside the dialog would be the label's. */}
       <FolderDialog
         key={opened}
         config={config}

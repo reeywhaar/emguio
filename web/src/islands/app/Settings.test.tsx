@@ -177,18 +177,22 @@ describe("settings", () => {
   it("chooses where a config archives to", async () => {
     putArchive.mockResolvedValue({ ...work, archive_mailbox: "mb_old" });
     mount(<Settings editing={null} />);
-    const choice = await screen.findByRole<HTMLSelectElement>("combobox", {
-      name: "Archive to",
+    const choice = await screen.findByRole("button", {
+      name: /^Archive to:/,
     });
-    expect([...choice.options].map((o) => o.textContent)).toEqual([
-      "Automatic: the server names none",
-      "Old",
-    ]);
-    fireEvent.change(choice, { target: { value: "mb_old" } });
+    expect(choice.textContent).toBe(
+      "Archive to: Automatic: the server names none",
+    );
+    fireEvent.click(choice);
+    const menu = within(screen.getByRole("menu"));
+    expect(
+      menu.getAllByRole("menuitemradio").map((o) => o.textContent),
+    ).toEqual(["Automatic: the server names none", "Old"]);
+    fireEvent.click(menu.getByRole("menuitemradio", { name: "Old" }));
     await waitFor(() =>
       expect(putArchive).toHaveBeenCalledWith("ec_1", "mb_old"),
     );
-    await waitFor(() => expect(choice.value).toBe("mb_old"));
+    await waitFor(() => expect(choice.textContent).toBe("Archive to: Old"));
   });
 
   it("lists each email config with its servers", async () => {

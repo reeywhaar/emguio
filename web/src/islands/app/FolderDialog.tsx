@@ -10,7 +10,7 @@ import { messageOf } from "@app/api/transport";
 import type { Mailbox } from "@app/api/types";
 import { Button } from "@app/components/Button";
 import { Dialog } from "@app/components/Dialog";
-import { Field, Select } from "@app/components/Field";
+import { Field, MenuSelect } from "@app/components/Field";
 import { TextField } from "@app/components/TextField";
 import { depthOf, labelOfMailbox, within } from "@app/islands/app/mailbox";
 
@@ -122,16 +122,20 @@ export function FolderDialog({
             data-autofocus
           />
         </Field>
-        <Field label="Inside">
-          <Select value={parent} onChange={(e) => setParent(e.target.value)}>
-            <option value="">No folder, at the top</option>
-            {places.map((mb) => (
-              <option key={mb.id} value={mb.id}>
-                {" ".repeat(depthOf(mb))}
-                {labelOfMailbox(mb)}
-              </option>
-            ))}
-          </Select>
+        <Field label="Inside" named>
+          <MenuSelect
+            name="Inside"
+            value={parent}
+            onChange={setParent}
+            options={[
+              { value: "", label: "No folder, at the top" },
+              ...places.map((mb) => ({
+                value: mb.id,
+                label: labelOfMailbox(mb),
+                depth: depthOf(mb),
+              })),
+            ]}
+          />
         </Field>
       </form>
     </Dialog>

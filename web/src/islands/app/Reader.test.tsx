@@ -214,6 +214,16 @@ const ready = async (name: string) => {
 /** Every job asked for, in order. */
 const asked = (): JobDraft[] => postJob.mock.calls.map((c) => c[0]);
 
+/** The move button's menu, opened. */
+const moveMenu = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Move to folder:" }));
+  return within(screen.getByRole("menu"));
+};
+
+/** What a menu offers, by name. */
+const offered = (menu: ReturnType<typeof moveMenu>) =>
+  menu.getAllByRole("menuitem").map((item) => item.textContent);
+
 describe("the reading pane", () => {
   it("unsubscribes from a newsletter in one click, saying so while it does", async () => {
     getMessage.mockResolvedValue(
@@ -561,11 +571,9 @@ describe("the reading pane", () => {
   it("moves it to any other folder", async () => {
     open();
     await ready("Archive");
-    const select = screen.getByLabelText<HTMLSelectElement>("Move to folder");
-    expect(
-      [...select.options].map((o) => o.value).filter(Boolean),
-    ).not.toContain("mb_inbox");
-    fireEvent.change(select, { target: { value: "mb_work" } });
+    const menu = moveMenu();
+    expect(offered(menu)).not.toContain("mb_inbox");
+    fireEvent.click(menu.getByRole("menuitem", { name: "mb_work" }));
     await waitFor(() =>
       expect(asked()).toContainEqual(
         expect.objectContaining({ kind: "move", target: "mb_work" }),
@@ -587,14 +595,10 @@ describe("the reading pane", () => {
     );
     open();
     await ready("Archive");
-    const select = screen.getByLabelText<HTMLSelectElement>("Move to folder");
-    await waitFor(() =>
-      expect([...select.options].map((o) => o.value)).toContain("elsewhere"),
-    );
-    expect([...select.options].map((o) => o.value)).not.toContain(
-      "mb_their_archive",
-    );
-    fireEvent.change(select, { target: { value: "elsewhere" } });
+    const menu = moveMenu();
+    await menu.findByRole("menuitem", { name: "Another account…" });
+    expect(offered(menu)).not.toContain("mb_their_archive");
+    fireEvent.click(menu.getByRole("menuitem", { name: "Another account…" }));
     const dialog = within(await screen.findByRole("dialog"));
     dialog.getByRole("heading", { name: "Move to another account" });
     const theirs = within(
@@ -616,16 +620,16 @@ describe("the reading pane", () => {
   it("offers another account only when there is one", async () => {
     open();
     await ready("Archive");
-    const select = screen.getByLabelText<HTMLSelectElement>("Move to folder");
-    expect([...select.options].map((o) => o.value)).not.toContain("elsewhere");
+    expect(offered(moveMenu())).not.toContain("Another account…");
   });
 
   // Gmail's keys, and not while a field has them.
   it("answers Gmail's keys", async () => {
     open();
     await ready("Archive");
-    const select = screen.getByLabelText("Move to folder");
-    fireEvent.keyDown(select, { key: "e" });
+    const field = document.body.appendChild(document.createElement("input"));
+    fireEvent.keyDown(field, { key: "e" });
+    field.remove();
     expect(asked().some((j) => j.kind === "move")).toBe(false);
     fireEvent.keyDown(document.body, { key: "e" });
     await waitFor(() =>
@@ -763,7 +767,9 @@ describe("the reading pane", () => {
     for (const name of ["Archive", "Delete", "Star", "Reply"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(screen.queryByLabelText("Move to folder")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Move to folder:" }),
+    ).toBeNull();
     fireEvent.click(cancel);
     const ask = within(await screen.findByRole("dialog"));
     ask.getByText("It is deleted from Scheduled and never sent.");

@@ -236,13 +236,27 @@ const opened = (id: string) => {
   postJob.mockImplementation(take);
   return mount(<Mail named="ec_1" mailbox="mb_inbox" message={id} />);
 };
+// Picks from a move button's menu, the reader's or a selection's.
+const moveWith = async (button: HTMLElement, item: string) => {
+  fireEvent.click(button);
+  fireEvent.click(
+    within(await screen.findByRole("menu")).getByRole("menuitem", {
+      name: item,
+    }),
+  );
+};
+// The reader's move button, once it can be pressed.
+const readerMove = async (reader: HTMLElement) => {
+  const button = await within(reader).findByRole<HTMLButtonElement>("button", {
+    name: "Move to folder:",
+  });
+  await waitFor(() => expect(button.disabled).toBe(false));
+  return button;
+};
 const moveAway = async () => {
   const reader = await screen.findByRole("article", { name: "Message" });
   await within(reader).findByText("Hello.");
-  const picker =
-    await within(reader).findByLabelText<HTMLSelectElement>("Move to folder");
-  await waitFor(() => expect(picker.disabled).toBe(false));
-  fireEvent.change(picker, { target: { value: "mb_work" } });
+  await moveWith(await readerMove(reader), "Work");
 };
 // The row a subject is in, lit as just come into the list, or null.
 const lit = (subject: string) =>
@@ -264,10 +278,7 @@ function Routed() {
 const moveOpen = async (id: string) => {
   const reader = await screen.findByRole("article", { name: "Message" });
   await within(reader).findByText(`Text of ${id}`);
-  const picker =
-    await within(reader).findByLabelText<HTMLSelectElement>("Move to folder");
-  await waitFor(() => expect(picker.disabled).toBe(false));
-  fireEvent.change(picker, { target: { value: "mb_work" } });
+  await moveWith(await readerMove(reader), "Work");
 };
 
 // Opens the inbox and starts selecting; the list it gives is the rows.
@@ -562,11 +573,13 @@ describe("the mail view", () => {
     dialog.getByRole("heading", { name: "Rename or move folder" });
     const name = dialog.getByLabelText<HTMLInputElement>("Name");
     expect(name.value).toBe("Work");
+    fireEvent.click(dialog.getByRole("button", { name: /^Inside:/ }));
     expect(
-      [...dialog.getByLabelText<HTMLSelectElement>("Inside").options].map((o) =>
-        o.textContent?.trim(),
-      ),
+      within(dialog.getByRole("menu"))
+        .getAllByRole("menuitemradio")
+        .map((o) => o.textContent),
     ).toEqual(["No folder, at the top", "Inbox", "Sent"]);
+    fireEvent.keyDown(document, { key: "Escape" });
     fireEvent.change(name, { target: { value: "Projects" } });
     fireEvent.click(dialog.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -619,9 +632,12 @@ describe("the mail view", () => {
     fireEvent.click(await screen.findByRole("button", { name: "New folder" }));
     const dialog = within(await screen.findByRole("dialog"));
     dialog.getByRole("heading", { name: "New folder" });
-    fireEvent.change(dialog.getByLabelText("Inside"), {
-      target: { value: "mb_work" },
-    });
+    fireEvent.click(dialog.getByRole("button", { name: /^Inside:/ }));
+    fireEvent.click(
+      within(dialog.getByRole("menu")).getByRole("menuitemradio", {
+        name: "Work",
+      }),
+    );
     fireEvent.change(dialog.getByLabelText("Name"), {
       target: { value: "Projects" },
     });
@@ -642,10 +658,7 @@ describe("the mail view", () => {
     mount(<Mail named="ec_1" mailbox="mb_inbox" message="m_1" />);
     const reader = await screen.findByRole("article", { name: "Message" });
     await within(reader).findByText("Hello.");
-    const picker =
-      await within(reader).findByLabelText<HTMLSelectElement>("Move to folder");
-    await waitFor(() => expect(picker.disabled).toBe(false));
-    fireEvent.change(picker, { target: { value: "new" } });
+    await moveWith(await readerMove(reader), "New folder…");
     const dialog = within(await screen.findByRole("dialog"));
     dialog.getByRole("heading", { name: "Move to a new folder" });
     fireEvent.change(dialog.getByLabelText("Name"), {
@@ -1210,10 +1223,12 @@ describe("the mail view", () => {
     mount(<Mail named="ec_1" mailbox="mb_inbox" message="m_2" />);
     const reader = await screen.findByRole("article", { name: "Message" });
     await within(reader).findByRole("heading", { name: "Second" });
-    const picker =
-      await within(reader).findByLabelText<HTMLSelectElement>("Move to folder");
+    const picker = await within(reader).findByRole<HTMLButtonElement>(
+      "button",
+      { name: "Move to folder:" },
+    );
     expect(picker.disabled).toBe(false);
-    fireEvent.change(picker, { target: { value: "mb_work" } });
+    await moveWith(picker, "Work");
     await waitFor(() =>
       expect(window.location.pathname).toBe("/c/ec_1/mb_inbox/m_3"),
     );
@@ -1409,9 +1424,10 @@ describe("the mail view", () => {
           .textContent,
       ).toBe("3 selected");
 
-      fireEvent.change(screen.getByLabelText("Move to folder"), {
-        target: { value: "mb_work" },
-      });
+      await moveWith(
+        screen.getByRole("button", { name: "Move to folder:" }),
+        "Work",
+      );
       await waitFor(() => expect(postJobsRequest).toHaveBeenCalledTimes(1));
       expect(
         (postJobsRequest.mock.calls[0]![0] as JobDraft[]).map((j) => [
@@ -1564,9 +1580,10 @@ describe("the mail view", () => {
       postJob.mockImplementation(take);
       await start();
       fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
-      fireEvent.change(screen.getByLabelText("Move to folder"), {
-        target: { value: "mb_work" },
-      });
+      await moveWith(
+        screen.getByRole("button", { name: "Move to folder:" }),
+        "Work",
+      );
       await waitFor(() =>
         expect(screen.queryByRole("list", { name: "Messages" })).toBeNull(),
       );

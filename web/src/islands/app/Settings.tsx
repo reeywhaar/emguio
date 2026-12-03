@@ -16,7 +16,7 @@ import { messageOf } from "@app/api/transport";
 import type { EmailConfig, Mailbox, Server } from "@app/api/types";
 import { Button, buttonLook } from "@app/components/Button";
 import { Dummy } from "@app/components/Dummy";
-import { Select } from "@app/components/Field";
+import { MenuSelect } from "@app/components/Field";
 import { Switch } from "@app/components/Switch";
 import { Tag } from "@app/components/Tag";
 import { useConfirm } from "@app/components/Confirm";
@@ -584,30 +584,31 @@ function ArchiveTo({ config }: { config: EmailConfig }) {
     usable.find((mb) => mb.special_use === "all");
   return (
     <div className="flex flex-col gap-1">
-      <Select
+      <MenuSelect
+        name="Archive to"
         size="bar"
-        aria-label="Archive to"
         className="max-w-full sm:max-w-72"
         value={
           choose.isPending ? choose.variables : (config.archive_mailbox ?? "")
         }
         disabled={choose.isPending}
-        onChange={(e) => choose.mutate(e.target.value)}
-      >
-        <option value="">
-          {server
-            ? `Automatic: ${labelOfMailbox(server)}`
-            : "Automatic: the server names none"}
-        </option>
-        {usable
-          .filter((mb) => archivable.has(mb.special_use))
-          .map((mb) => (
-            <option key={mb.id} value={mb.id}>
-              {" ".repeat(depthOf(mb))}
-              {labelOfMailbox(mb)}
-            </option>
-          ))}
-      </Select>
+        onChange={(v) => choose.mutate(v)}
+        options={[
+          {
+            value: "",
+            label: server
+              ? `Automatic: ${labelOfMailbox(server)}`
+              : "Automatic: the server names none",
+          },
+          ...usable
+            .filter((mb) => archivable.has(mb.special_use))
+            .map((mb) => ({
+              value: mb.id,
+              label: labelOfMailbox(mb),
+              depth: depthOf(mb),
+            })),
+        ]}
+      />
       {choose.error ? (
         <p className="text-sm text-accent">{messageOf(choose.error)}</p>
       ) : null}

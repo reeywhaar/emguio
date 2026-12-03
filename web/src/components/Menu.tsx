@@ -11,8 +11,11 @@ import { PickerButton } from "@app/components/PickerButton";
 /** How far an open menu keeps from the window's edges. */
 const EDGE = 8;
 
+/** How far a menu's list keeps from its button. */
+const GAP = 6;
+
 /**
- * A button that opens a short list beside it: below it, for a bar at the top of the screen. It
+ * A button that opens a list beside it: below it, or above it when there is more room there. It
  * closes on a choice, on Escape, and on a press anywhere else, which does nothing else.
  */
 export function Menu({
@@ -22,6 +25,7 @@ export function Menu({
   chevron,
   look,
   end = false,
+  fit = false,
   title,
   disabled,
   className = "",
@@ -37,6 +41,8 @@ export function Menu({
   look?: string;
   /** Opened along the button's right edge rather than its left: for a button at the right. */
   end?: boolean;
+  /** At least as wide as the button: for a field. */
+  fit?: boolean;
   title?: string;
   disabled?: boolean;
   /** The button's. */
@@ -45,27 +51,38 @@ export function Menu({
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
-  // Moved back inside the window when its button is near an edge, as on a phone.
+  // Placed by the window rather than inside what holds the button, which may clip it, as a
+  // dialog's body does; kept inside the window, and scrolled to the item chosen.
   useLayoutEffect(() => {
     const el = list.current;
-    if (!open || !el) return;
-    const { left, right } = el.getBoundingClientRect();
-    const width = document.documentElement.clientWidth;
-    const off =
-      left < EDGE
-        ? EDGE - left
-        : right > width - EDGE
-          ? width - EDGE - right
-          : 0;
-    el.style.translate = off ? `${off}px 0` : "";
-  }, [open]);
+    if (!open || !el || !anchor.current) return;
+    const at = anchor.current.getBoundingClientRect();
+    const room = document.documentElement;
+    if (fit) el.style.minWidth = `max(14rem, ${at.width}px)`;
+    const below = room.clientHeight - at.bottom - GAP - EDGE;
+    const above = at.top - GAP - EDGE;
+    const tall = el.scrollHeight + el.offsetHeight - el.clientHeight;
+    const up = tall > below && above > below;
+    el.style.maxHeight = `${Math.min(up ? above : below, room.clientHeight * 0.7)}px`;
+    const { width, height } = el.getBoundingClientRect();
+    el.style.top = `${up ? at.top - GAP - height : at.bottom + GAP}px`;
+    const left = end ? at.right - width : at.left;
+    el.style.left = `${Math.max(EDGE, Math.min(left, room.clientWidth - EDGE - width))}px`;
+    el.querySelector("[aria-checked=true]")?.scrollIntoView?.({
+      block: "nearest",
+    });
+  }, [open, end, fit]);
 
   useEffect(() => {
     if (!open) return;
+    // Its own Escape, not the dialog's it may be in.
     const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      setOpen(false);
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
@@ -74,7 +91,7 @@ export function Menu({
   return (
     // Flex, so the button is not set on a line of text: two lines in it would hang below the
     // first one's baseline and make the row taller.
-    <div className="relative flex min-w-0">
+    <div ref={anchor} className="relative flex min-w-0">
       <PickerButton
         name={name}
         plain={plain}
@@ -102,7 +119,7 @@ export function Menu({
         <div
           ref={list}
           role="menu"
-          className={`absolute top-full ${end ? "right-0" : "left-0"} z-40 mt-1.5 flex max-h-[70dvh] w-max max-w-[calc(100vw-2rem)] min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-bg p-1 shadow-lg`}
+          className="fixed z-40 flex w-max max-w-[calc(100vw-2rem)] min-w-56 flex-col overflow-y-auto rounded-lg border border-line bg-bg p-1 shadow-lg"
         >
           {children(() => setOpen(false))}
         </div>
@@ -181,15 +198,25 @@ export function MenuSeparator() {
 /** One line of a menu. */
 export function MenuItem({
   danger,
+  checked,
+  depth = 0,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & {
+  danger?: boolean;
+  /** Whether it is the one chosen, in a menu that is a choice. */
+  checked?: boolean;
+  /** How far in it sits, as a folder in a tree. */
+  depth?: number;
+}) {
   return (
     <button
       type="button"
-      role="menuitem"
+      role={checked === undefined ? "menuitem" : "menuitemradio"}
+      aria-checked={checked}
       className={`cursor-default rounded-md px-3 py-1.5 text-left text-sm whitespace-nowrap select-none hover:bg-shade disabled:opacity-50 disabled:hover:bg-transparent ${
         danger ? "text-accent" : "text-fg"
-      }`}
+      } ${checked ? "bg-shade font-medium" : ""}`}
+      style={depth ? { paddingLeft: `${0.75 + depth * 0.875}rem` } : undefined}
       {...props}
     />
   );
