@@ -196,8 +196,8 @@ An action on a selection is one request, a job for each message, drawn like any 
 together on the server.
 
 A right click on a message opens a menu of the same actions at the pointer, done to that message,
-or to all of the selection when it is one of it: archive, delete, spam, star, read, Move to… — a
-dialog of the folders, then another account's, since a menu cannot hold the folder select — and
+or to all of the selection when it is one of it: archive, delete, spam, star, read, Move to… —
+which turns the menu into the folder button's list, with New folder… and Another account… — and
 exporting. The selection's buttons and the menu run the same code, so the two never differ.
 Star and read follow the selection: a single unstarred or unread message makes the button star
 or mark read, and only the messages that need it are asked about. Deleting from Trash, or on a

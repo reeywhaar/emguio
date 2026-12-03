@@ -402,7 +402,7 @@ describe("the mail view", () => {
     menu.getByRole("menuitem", { name: "Move to…" });
   });
 
-  // On one of a selection it stands for all of it; Move to… picks the folder in a dialog.
+  // On one of a selection it stands for all of it; Move to… turns it into the folder button's list.
   it("acts on the whole selection from a selected row's menu", async () => {
     getMessages.mockResolvedValue({
       messages: [message("m_1", "First"), message("m_2", "Second")],
@@ -417,8 +417,10 @@ describe("the mail view", () => {
     );
     menu.getByRole("menuitem", { name: "Export selected as mbox" });
     fireEvent.click(menu.getByRole("menuitem", { name: "Move to…" }));
-    const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.click(dialog.getByRole("button", { name: "Work" }));
+    const where = within(await screen.findByRole("menu", { name: "Move to" }));
+    where.getByRole("menuitem", { name: "New folder…" });
+    fireEvent.click(where.getByRole("menuitem", { name: "Work" }));
+    expect(screen.queryByRole("menu")).toBeNull();
     await waitFor(() => expect(postJobsRequest).toHaveBeenCalledTimes(1));
     expect(
       (postJobsRequest.mock.calls[0]![0] as JobDraft[]).map((j) => [

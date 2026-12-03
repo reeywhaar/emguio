@@ -10,7 +10,7 @@ import {
   MenuSeparator,
   type Point,
 } from "@app/components/Menu";
-import { MoveDialog } from "@app/islands/app/Actions";
+import { useMoveTo } from "@app/islands/app/Actions";
 import { useBulk } from "@app/islands/app/bulk";
 import { useExportMail } from "@app/islands/app/Exports";
 import { go, paths } from "@app/islands/app/route";
@@ -23,7 +23,7 @@ const run = (close: () => void, what: () => unknown) => () => {
 
 /**
  * What a right click on a message opens, or on one of a selection, for all of it: what its
- * buttons do, Move to… in a dialog since a menu cannot hold the folder select, and exporting.
+ * buttons do, Move to…, which turns it into the list the folder button opens, and exporting.
  * See docs/reading.md.
  */
 export function MessageContextMenu({
@@ -52,6 +52,7 @@ export function MessageContextMenu({
     queryKey: qk.mailboxes(config),
     queryFn: () => getEmailConfigsByIdMailboxes(config),
   });
+  // Showing where they can go, in place of what can be done to them.
   const [moving, setMoving] = useState(false);
   const exportMail = useExportMail(config);
   const { act, forever, unread, unstarred, moveTo } = useBulk({
@@ -66,78 +67,84 @@ export function MessageContextMenu({
       onMoved?.();
     },
   });
+  const move = useMoveTo({
+    config,
+    boxes: boxes.data ?? [],
+    current: mailbox,
+    onMove: (dest) => moveTo(dest),
+    onTransfer: (dest) => moveTo(dest, true),
+  });
   const one = messages.length === 1;
   return (
     <>
       {at && messages.length > 0 ? (
         <ContextMenu
+          // Placed afresh when it turns into the list, which is longer.
+          key={moving ? "move" : "act"}
           at={at}
-          label={one ? "Message" : `${messages.length} messages`}
-          onClose={onClose}
+          label={
+            moving ? "Move to" : one ? "Message" : `${messages.length} messages`
+          }
+          onClose={() => {
+            setMoving(false);
+            onClose();
+          }}
         >
-          {(close) => (
-            <>
-              {act.archive ? (
-                <MenuItem onClick={run(close, act.archive)}>Archive</MenuItem>
-              ) : null}
-              <MenuItem danger={forever} onClick={run(close, act.remove)}>
-                {forever ? "Delete forever…" : "Delete"}
-              </MenuItem>
-              {act.spam ? (
-                <MenuItem onClick={run(close, act.spam)}>Spam</MenuItem>
-              ) : null}
-              {act.notSpam ? (
-                <MenuItem onClick={run(close, act.notSpam)}>Not spam</MenuItem>
-              ) : null}
-              <MenuItem onClick={run(close, act.star)}>
-                {unstarred ? "Star" : "Unstar"}
-              </MenuItem>
-              <MenuItem onClick={run(close, act.seen)}>
-                {unread ? "Mark as read" : "Mark as unread"}
-              </MenuItem>
-              <MenuItem
-                disabled={!boxes.data}
-                onClick={run(close, () => setMoving(true))}
-              >
-                Move to…
-              </MenuItem>
-              <MenuSeparator />
-              {(["mbox", "eml"] as const).map((format) => (
-                <MenuItem
-                  key={format}
-                  onClick={run(close, () =>
-                    exportMail.mutate({
-                      mailbox: mailbox.id,
-                      format,
-                      messages: messages.map((m) => m.id),
-                      subfolders: false,
-                    }),
-                  )}
-                >
-                  {one ? `Export as ${format}` : `Export selected as ${format}`}
+          {(close) =>
+            moving ? (
+              move.items(close)
+            ) : (
+              <>
+                {act.archive ? (
+                  <MenuItem onClick={run(close, act.archive)}>Archive</MenuItem>
+                ) : null}
+                <MenuItem danger={forever} onClick={run(close, act.remove)}>
+                  {forever ? "Delete forever…" : "Delete"}
                 </MenuItem>
-              ))}
-            </>
-          )}
+                {act.spam ? (
+                  <MenuItem onClick={run(close, act.spam)}>Spam</MenuItem>
+                ) : null}
+                {act.notSpam ? (
+                  <MenuItem onClick={run(close, act.notSpam)}>
+                    Not spam
+                  </MenuItem>
+                ) : null}
+                <MenuItem onClick={run(close, act.star)}>
+                  {unstarred ? "Star" : "Unstar"}
+                </MenuItem>
+                <MenuItem onClick={run(close, act.seen)}>
+                  {unread ? "Mark as read" : "Mark as unread"}
+                </MenuItem>
+                <MenuItem
+                  disabled={!boxes.data}
+                  onClick={() => setMoving(true)}
+                >
+                  Move to…
+                </MenuItem>
+                <MenuSeparator />
+                {(["mbox", "eml"] as const).map((format) => (
+                  <MenuItem
+                    key={format}
+                    onClick={run(close, () =>
+                      exportMail.mutate({
+                        mailbox: mailbox.id,
+                        format,
+                        messages: messages.map((m) => m.id),
+                        subfolders: false,
+                      }),
+                    )}
+                  >
+                    {one
+                      ? `Export as ${format}`
+                      : `Export selected as ${format}`}
+                  </MenuItem>
+                ))}
+              </>
+            )
+          }
         </ContextMenu>
       ) : null}
-      {boxes.data ? (
-        <MoveDialog
-          config={config}
-          boxes={boxes.data}
-          current={mailbox}
-          open={moving}
-          onClose={() => setMoving(false)}
-          onMove={(dest) => {
-            setMoving(false);
-            moveTo(dest);
-          }}
-          onTransfer={(dest) => {
-            setMoving(false);
-            moveTo(dest, true);
-          }}
-        />
-      ) : null}
+      {move.dialogs}
     </>
   );
 }

@@ -453,22 +453,21 @@ export function moveJobs(
 }
 
 /**
- * Every other folder a message can be moved to, or a new one, and, with another account to move
- * it to, a dialog of theirs: a menu behind one more icon in a row of actions, with the folders
- * indented as a tree, which the platform's own select would drop.
+ * Where messages can go, for a menu: every other folder, indented as the tree, a new one, and,
+ * with another account to move them to, a dialog of theirs. The items, and the dialogs they open,
+ * which stay open after the menu closes. The folder button opens these, and so does a message's
+ * menu.
  */
-export function MovePicker({
+export function useMoveTo({
   config,
   boxes,
   current,
-  disabled,
   onMove,
   onTransfer,
 }: {
   config: string;
   boxes: Mailbox[];
   current: Mailbox;
-  disabled: boolean;
   onMove: (to: Mailbox) => void;
   /** Moving to another account's folder. */
   onTransfer: (to: Mailbox) => void;
@@ -483,54 +482,44 @@ export function MovePicker({
     queryFn: getEmailConfigs,
   });
   const accounts = turnedOn(configs.data ?? []).filter((c) => c.id !== config);
-  return (
+  const items = (close: () => void) => (
     <>
-      <Menu
-        name="Move to folder"
-        title="Move to folder"
-        chevron={false}
-        end
-        look={buttonLook("quiet", "bar")}
-        disabled={disabled}
-        label={<FolderMark />}
+      {others.map((mb) => (
+        <MenuItem
+          key={mb.id}
+          depth={depthOf(mb)}
+          onClick={() => {
+            close();
+            onMove(mb);
+          }}
+        >
+          {labelOfMailbox(mb)}
+        </MenuItem>
+      ))}
+      <MenuSeparator />
+      <MenuItem
+        onClick={() => {
+          close();
+          setOpened((n) => n + 1);
+          setMaking(true);
+        }}
       >
-        {(close) => (
-          <>
-            {others.map((mb) => (
-              <MenuItem
-                key={mb.id}
-                depth={depthOf(mb)}
-                onClick={() => {
-                  close();
-                  onMove(mb);
-                }}
-              >
-                {labelOfMailbox(mb)}
-              </MenuItem>
-            ))}
-            <MenuSeparator />
-            <MenuItem
-              onClick={() => {
-                close();
-                setOpened((n) => n + 1);
-                setMaking(true);
-              }}
-            >
-              New folder…
-            </MenuItem>
-            {accounts.length > 0 ? (
-              <MenuItem
-                onClick={() => {
-                  close();
-                  setAway(true);
-                }}
-              >
-                Another account…
-              </MenuItem>
-            ) : null}
-          </>
-        )}
-      </Menu>
+        New folder…
+      </MenuItem>
+      {accounts.length > 0 ? (
+        <MenuItem
+          onClick={() => {
+            close();
+            setAway(true);
+          }}
+        >
+          Another account…
+        </MenuItem>
+      ) : null}
+    </>
+  );
+  const dialogs = (
+    <>
       <ElsewhereDialog
         accounts={accounts}
         open={away}
@@ -554,75 +543,29 @@ export function MovePicker({
       />
     </>
   );
+  return { items, dialogs };
 }
 
-/**
- * Where messages go, picked from a list rather than a select, for a menu that cannot hold one:
- * this account's folders, then another account's.
- */
-export function MoveDialog({
-  config,
-  boxes,
-  current,
-  open,
-  onClose,
-  onMove,
-  onTransfer,
-}: {
-  config: string;
-  boxes: Mailbox[];
-  current: Mailbox;
-  open: boolean;
-  onClose: () => void;
-  onMove: (to: Mailbox) => void;
-  onTransfer: (to: Mailbox) => void;
-}) {
-  const [away, setAway] = useState(false);
-  const others = boxes.filter((mb) => takes(mb) && mb.id !== current.id);
-  const configs = useQuery({
-    queryKey: qk.emailConfigs,
-    queryFn: getEmailConfigs,
-  });
-  const accounts = turnedOn(configs.data ?? []).filter((c) => c.id !== config);
+/** Where messages can go, behind one more icon in a row of actions. */
+export function MovePicker({
+  disabled,
+  ...props
+}: Parameters<typeof useMoveTo>[0] & { disabled: boolean }) {
+  const move = useMoveTo(props);
   return (
     <>
-      <Dialog open={open && !away} onClose={onClose} title="Move to">
-        <div className="flex flex-col gap-3">
-          <ul aria-label="Folders" className="flex flex-col">
-            {others.map((mb) => (
-              <li key={mb.id}>
-                <button
-                  type="button"
-                  onClick={() => onMove(mb)}
-                  className="flex min-h-8 w-full items-center rounded-md px-2 text-left text-sm hover:bg-shade"
-                  style={{ paddingLeft: `${0.5 + depthOf(mb) * 0.875}rem` }}
-                >
-                  {labelOfMailbox(mb)}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {accounts.length > 0 ? (
-            <div>
-              <Button size="bar" onClick={() => setAway(true)}>
-                Another account…
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      </Dialog>
-      <ElsewhereDialog
-        accounts={accounts}
-        open={open && away}
-        onClose={() => {
-          setAway(false);
-          onClose();
-        }}
-        onPick={(to) => {
-          setAway(false);
-          onTransfer(to);
-        }}
-      />
+      <Menu
+        name="Move to folder"
+        title="Move to folder"
+        chevron={false}
+        end
+        look={buttonLook("quiet", "bar")}
+        disabled={disabled}
+        label={<FolderMark />}
+      >
+        {move.items}
+      </Menu>
+      {move.dialogs}
     </>
   );
 }
