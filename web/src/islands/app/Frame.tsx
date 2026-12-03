@@ -27,7 +27,7 @@ const frame = (html: string) =>
   `<!doctype html><html><head><meta charset="utf-8">` +
   `<meta http-equiv="Content-Security-Policy" content="${policy(window.location.origin)}">` +
   `<base target="_blank">` +
-  `<style>html{color-scheme:light;overflow:auto}` +
+  `<style>html{color-scheme:light;overflow:auto;-webkit-text-size-adjust:100%;text-size-adjust:100%}` +
   `body{margin:0;padding:8px;font:14px/1.5 system-ui,sans-serif;color:#1f2329;background:#fff;` +
   `overflow-wrap:anywhere;width:fit-content;min-width:100%;box-sizing:border-box}` +
   `img{max-width:100%;height:auto}pre{white-space:pre-wrap}</style></head><body>${html}</body></html>`;
@@ -46,21 +46,30 @@ export function Frame({ html, images }: { html: string; images: boolean }) {
   /*
    * Fits the message to the space it has. Mail is laid out for a fixed width — a 600px table is
    * the norm — and browsers will not shrink a table below the width it states, so one wider than
-   * the space is zoomed out until it fits, the way a phone's mail app does, rather than cut off
+   * the space is scaled down until it fits, the way a phone's mail app does, rather than cut off
    * or scrolled sideways.
    *
    * The space is measured outside the frame, on the box it sits in: Mobile Safari widens a frame
    * to what it holds whatever it is told, so the frame's own width says only how wide the mail
    * already is.
+   *
+   * The frame is scaled, not its page zoomed: Mobile Safari sizes zoomed text as if unzoomed but
+   * not its line height, and the lines overlap.
    */
   const fit = useCallback(() => {
-    const doc = ref.current?.contentDocument;
+    const el = ref.current;
+    const doc = el?.contentDocument;
     const room = box.current?.clientWidth ?? 0;
-    if (!doc?.body || room === 0) return;
-    const root = doc.documentElement;
-    root.style.zoom = "";
+    if (!el || !doc?.body || room === 0) return;
+    const s = el.style;
+    s.width = s.height = s.flex = s.transform = "";
     const natural = doc.body.scrollWidth;
-    if (natural > room) root.style.zoom = String(room / natural);
+    if (natural <= room) return;
+    const k = room / natural;
+    s.width = `${natural}px`;
+    s.height = `${box.current!.clientHeight / k}px`;
+    s.flex = "none";
+    s.transform = `scale(${k})`;
   }, []);
 
   // Images arrive after the frame says it has loaded and can widen what they sit in, and the
@@ -99,7 +108,7 @@ export function Frame({ html, images }: { html: string; images: boolean }) {
         sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
         srcDoc={frame(html)}
         onLoad={loaded}
-        className="block w-px min-w-full flex-1 border-0 bg-white"
+        className="block w-px min-w-full flex-1 origin-top-left border-0 bg-white"
       />
     </div>
   );

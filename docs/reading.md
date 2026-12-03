@@ -585,9 +585,11 @@ in a box that clips it, and the pane never scrolls sideways; and the mail is fit
 width, measured outside the frame, rather than to the frame's own, which only says how wide the
 mail already is.
 
-Mail laid out wider than that — a 600px table is the norm — is zoomed out until it fits,
+Mail laid out wider than that — a 600px table is the norm — is scaled down until it fits,
 rather than cut off or scrolled sideways, and fitted again as images arrive and the pane changes
-width. Whatever is still wider, for the moment before a fit, scrolls sideways inside the frame,
+width. The frame is scaled, not the page inside it zoomed: Mobile Safari sizes zoomed text as if
+it were not zoomed, keeps the zoomed line height, and the lines overlap. Its own enlarging of
+small text is turned off in the frame too, so the mail wraps as it was laid out. Whatever is still wider, for the moment before a fit, scrolls sideways inside the frame,
 under headers that stay where they are. It is always on white: mail is written for a white page.
 
 Without `<style>` sheets a newsletter that depends on them looks plainer than it should. Allowing
