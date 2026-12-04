@@ -407,6 +407,11 @@ function Folders({
           q={q}
           select={selected ? { selected, change: setSelected } : undefined}
         />
+        {/* On a phone, under the list, as it is under the folders beside it on a wider screen. */}
+        <div className="flex flex-col gap-1 border-t border-line px-3 py-2 md:hidden">
+          <SyncState config={config} />
+          <Credits />
+        </div>
       </section>
 
       {message && current ? (
@@ -687,12 +692,6 @@ function FolderPicker({
         onClose={() => setOpen(false)}
         title="Folders"
         compact
-        footer={
-          <div className="flex w-full flex-col gap-1">
-            <SyncState config={config} />
-            <Credits />
-          </div>
-        }
       >
         <FolderList
           config={config.id}

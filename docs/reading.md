@@ -176,7 +176,8 @@ window has places to fill, and the counts are the server's to confirm.
 
 ## Work underway is said under the folders
 
-The line under the folders says "Updating…", and its button turns, while anything is underway for
+The line under the folders, or on a phone under the list, says "Updating…", and its button turns,
+while anything is underway for
 the account on its mail server: a look asked for, jobs asked for and not yet done, a folder
 being emptied or marked read, and whatever the server says it is at work on — a look over the
 folders, a job, a change asked of it. The last comes over the event stream, as the accounts
