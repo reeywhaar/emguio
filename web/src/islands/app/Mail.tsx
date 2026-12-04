@@ -873,8 +873,8 @@ function Credits() {
         className={link}
       >
         Misha Vyrtsev
-      </a>{" "}
-      (
+      </a>
+      .{" "}
       <a
         href="https://github.com/reeywhaar/emguio"
         target="_blank"
@@ -883,7 +883,6 @@ function Credits() {
       >
         GitHub
       </a>
-      )
     </p>
   );
 }
