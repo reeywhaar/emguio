@@ -18,7 +18,7 @@ export function Notice() {
   return (
     <div
       role="alert"
-      className="fixed inset-x-4 bottom-4 z-10 mx-auto flex max-w-md items-start gap-3 rounded-lg border border-line bg-bg px-4 py-3 text-sm shadow-lg"
+      className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-md items-start gap-3 rounded-lg border border-line bg-bg px-4 py-3 text-sm shadow-lg"
     >
       <p className="flex-1">{notice.text}</p>
       <button

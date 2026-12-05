@@ -410,7 +410,8 @@ function Folders({
         {/* On a phone, under the list, as it is under the folders beside it on a wider screen. */}
         <div className="flex flex-col gap-1 border-t border-line px-3 py-2 md:hidden">
           <SyncState config={config} />
-          <Credits />
+          {/* Up beside the fetch button, which makes the line above taller than its text. */}
+          <Credits className="-mt-2 self-start" />
         </div>
       </section>
 
@@ -861,10 +862,10 @@ function FolderIcon({ mb }: { mb: Mailbox }) {
 }
 
 /** Who made it, and where it lives. */
-function Credits() {
+function Credits({ className = "" }: { className?: string }) {
   const link = "underline-offset-2 hover:text-muted hover:underline";
   return (
-    <p className="text-[10px] text-faint">
+    <p className={`text-[10px] text-faint ${className}`}>
       by{" "}
       <a
         href="https://vyrtsev.com"

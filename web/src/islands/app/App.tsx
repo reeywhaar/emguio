@@ -34,7 +34,7 @@ export function App() {
   if (!me.data) return null;
   if (me.data.seal !== "open") {
     return (
-      <div className="fixed inset-0 flex flex-col overflow-y-auto">
+      <div className="pad-safe fixed inset-0 flex flex-col overflow-y-auto">
         <Seal state={me.data.seal} />
         <Notice />
       </div>
@@ -45,7 +45,7 @@ export function App() {
   // scroll. A height of 100dvh can round a pixel or two past the screen in Mobile Safari, and
   // the window then scrolls by that much.
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden">
+    <div className="pad-safe fixed inset-0 flex flex-col overflow-hidden">
       <Header route={route} />
       <Boundary what="This page" key={route.page}>
         <Page route={route} />
@@ -53,7 +53,7 @@ export function App() {
       <Compose />
       <Jobs />
       {/* The cards of work going on in the background, in the bottom-right corner. */}
-      <div className="fixed right-4 bottom-4 z-10 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+      <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         <Exports />
         <Imports />
         <Transfers />

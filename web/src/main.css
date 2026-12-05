@@ -77,6 +77,12 @@ body {
   color: var(--color-fg);
 }
 
+/* The page runs under a phone's notch and home indicator (viewport-fit=cover): clear of them. */
+@utility pad-safe {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
 /* A checkbox filled like a field rather than framed: the control's fill, and the brand's with a
    tick once checked. In base, so a component can still size or place one. The tick is drawn in
    the brand's ink, which an image cannot read from a variable. */
