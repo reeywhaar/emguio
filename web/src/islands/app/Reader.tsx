@@ -215,14 +215,14 @@ export function Reader({
             </pre>
           )}
           {mailbox.special_use === "drafts" ? (
-            <div className="sticky bottom-0 mt-auto flex shrink-0 gap-2 border-t border-line bg-bg p-2">
+            <div className="sticky bottom-0 mt-auto flex shrink-0 gap-2 border-t border-line bg-bg p-2 pb-[max(0.5rem,var(--home-bar))]">
               <Button size="bar" onClick={() => write(resumed(m, config))}>
                 <WriteMark />
                 Edit draft
               </Button>
             </div>
           ) : mailbox.special_use === "scheduled" ? (
-            <div className="sticky bottom-0 mt-auto flex shrink-0 gap-2 border-t border-line bg-bg p-2">
+            <div className="sticky bottom-0 mt-auto flex shrink-0 gap-2 border-t border-line bg-bg p-2 pb-[max(0.5rem,var(--home-bar))]">
               <Button size="bar" onClick={() => write(rescheduled(m, config))}>
                 <WriteMark />
                 Edit
@@ -283,7 +283,7 @@ function Replies({
   }, []);
 
   return (
-    <div className="sticky bottom-0 mt-auto flex shrink-0 flex-wrap gap-2 border-t border-line bg-bg p-2">
+    <div className="sticky bottom-0 mt-auto flex shrink-0 flex-wrap gap-2 border-t border-line bg-bg p-2 pb-[max(0.5rem,var(--home-bar))]">
       <Button size="bar" title="Reply (r)" onClick={answer.r}>
         <ReplyMark />
         Reply

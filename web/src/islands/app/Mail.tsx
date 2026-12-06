@@ -284,7 +284,7 @@ function Folders({
             </div>
           )}
         </nav>
-        <div className="flex flex-col gap-1 border-t border-line px-3 py-2">
+        <div className="flex flex-col gap-1 border-t border-line px-3 pt-2 pb-[max(0.5rem,var(--home-bar))]">
           <SyncState config={config} />
           <Credits />
         </div>
@@ -408,10 +408,9 @@ function Folders({
           select={selected ? { selected, change: setSelected } : undefined}
         />
         {/* On a phone, under the list, as it is under the folders beside it on a wider screen. */}
-        <div className="flex flex-col gap-1 border-t border-line px-3 py-2 md:hidden">
-          <SyncState config={config} />
-          {/* Up beside the fetch button, which makes the line above taller than its text. */}
-          <Credits className="-mt-2 self-start" />
+        <div className="flex flex-col gap-1 border-t border-line px-2 pt-2 pb-[max(0.5rem,var(--home-bar))] md:hidden">
+          <SyncState config={config} tight />
+          <Credits />
         </div>
       </section>
 
@@ -862,10 +861,10 @@ function FolderIcon({ mb }: { mb: Mailbox }) {
 }
 
 /** Who made it, and where it lives. */
-function Credits({ className = "" }: { className?: string }) {
+function Credits() {
   const link = "underline-offset-2 hover:text-muted hover:underline";
   return (
-    <p className={`text-[10px] text-faint ${className}`}>
+    <p className="self-start text-[10px] text-faint">
       by{" "}
       <a
         href="https://vyrtsev.com"
@@ -891,8 +890,17 @@ function Credits({ className = "" }: { className?: string }) {
 /** How long a look asked for is waited on before the button stops saying so. */
 const LOOK_WAIT = 60_000;
 
-/** When the mail was last brought up to date, and a way to ask for it now. */
-function SyncState({ config }: { config: EmailConfig }) {
+/**
+ * When the mail was last brought up to date, and a way to ask for it now. tight lets the button
+ * reach past the line, which then is only as tall as its text.
+ */
+function SyncState({
+  config,
+  tight,
+}: {
+  config: EmailConfig;
+  tight?: boolean;
+}) {
   // The config as it was when a look was asked for: the look is done once it is not.
   const [asked, setAsked] = useState<EmailConfig | null>(null);
   const waiting =
@@ -931,6 +939,7 @@ function SyncState({ config }: { config: EmailConfig }) {
       <FetchMail
         config={config}
         waiting={waiting || working}
+        tight={tight}
         onAsk={() => setAsked(config)}
         onFail={() => setAsked(null)}
       />
@@ -984,12 +993,14 @@ function MakeFolder({
 function FetchMail({
   config,
   waiting,
+  tight,
   onAsk,
   onFail,
 }: {
   config: EmailConfig;
   /** A look asked for is underway. */
   waiting: boolean;
+  tight?: boolean;
   onAsk: () => void;
   onFail: () => void;
 }) {
@@ -1006,7 +1017,7 @@ function FetchMail({
   return (
     <Button
       variant="link"
-      className="rounded-md p-1.5 hover:bg-shade"
+      className={`rounded-md p-1.5 hover:bg-shade ${tight ? "-my-1.5" : ""}`}
       aria-label="Fetch new mail"
       title="Fetch new mail"
       disabled={sync.isPending || waiting}

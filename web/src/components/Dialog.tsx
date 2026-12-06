@@ -134,7 +134,7 @@ export function Dialog({
       // The whole screen on a phone, where margins would only show the page nobody is reading.
       // Above it a card: m-auto undoes the preflight's margin: 0, which would leave it in the
       // corner, and h-fit stops the two insets of a modal stretching it to the full height.
-      className={`hidden h-dvh max-h-dvh w-dvw max-w-none flex-col overflow-hidden border-0 bg-bg p-0 pb-[env(safe-area-inset-bottom)] text-fg backdrop:bg-black/40 focus:outline-none open:flex sm:m-auto sm:pb-0 sm:max-h-[85dvh] sm:rounded-xl sm:border sm:border-line sm:shadow-xl ${tall ? "sm:h-[min(85dvh,50rem)]" : "sm:h-fit"} ${
+      className={`hidden h-dvh max-h-dvh w-dvw max-w-none flex-col overflow-hidden border-0 bg-bg p-0 text-fg backdrop:bg-black/40 focus:outline-none open:flex sm:m-auto sm:max-h-[85dvh] sm:rounded-xl sm:border sm:border-line sm:shadow-xl ${tall ? "sm:h-[min(85dvh,50rem)]" : "sm:h-fit"} ${
         wide
           ? "sm:w-[min(42rem,calc(100vw-2rem))]"
           : "sm:w-[min(28rem,calc(100vw-2rem))]"
@@ -177,11 +177,14 @@ export function Dialog({
             <Boundary what="This">{children}</Boundary>
             {/* A box rather than padding: a flex scroll container drops its padding-bottom at
                 the end of a scroll, and the last field would sit against the edge. */}
-            <div aria-hidden="true" className="h-2 shrink-0" />
+            <div
+              aria-hidden="true"
+              className={`shrink-0 ${footer ? "h-2" : "h-[max(0.5rem,var(--home-bar))]"}`}
+            />
           </div>
           {footer ? (
             <div
-              className={`flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line ${compact ? "p-2" : "px-4 pt-4 pb-5 sm:px-5"}`}
+              className={`flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line ${compact ? "p-2 pb-[max(0.5rem,var(--home-bar))]" : "px-4 pt-4 pb-[max(1.25rem,var(--home-bar))] sm:px-5"}`}
             >
               {footer}
             </div>

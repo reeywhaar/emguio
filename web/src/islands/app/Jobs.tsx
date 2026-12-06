@@ -81,7 +81,7 @@ export function Jobs() {
   return (
     <div
       role="status"
-      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 z-10 flex items-center gap-2 rounded-full border border-line bg-bg px-3 py-1.5 text-xs text-muted shadow-sm"
+      className="fixed bottom-[max(1rem,var(--home-bar))] left-4 z-10 flex items-center gap-2 rounded-full border border-line bg-bg px-3 py-1.5 text-xs text-muted shadow-sm"
     >
       <span
         aria-hidden="true"

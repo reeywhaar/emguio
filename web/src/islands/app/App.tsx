@@ -53,7 +53,7 @@ export function App() {
       <Compose />
       <Jobs />
       {/* The cards of work going on in the background, in the bottom-right corner. */}
-      <div className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
+      <div className="fixed right-4 bottom-[max(1rem,var(--home-bar))] z-10 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
         <Exports />
         <Imports />
         <Transfers />

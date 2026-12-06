@@ -77,10 +77,15 @@ body {
   color: var(--color-fg);
 }
 
-/* The page runs under a phone's notch and home indicator (viewport-fit=cover): clear of them. */
+/* The page runs under a phone's notch and home indicator (viewport-fit=cover): clear of them.
+   What sits at the bottom keeps --home-bar clear, or its own padding where that is more. */
+:root {
+  --home-bar: calc(env(safe-area-inset-bottom) - 1rem);
+}
+
 @utility pad-safe {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
 }
 
 /* A checkbox filled like a field rather than framed: the control's fill, and the brand's with a
