@@ -336,7 +336,7 @@ func TestARequestIsLoggedWithWhoAskedAndTheAnswer(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &line); err != nil {
 		t.Fatal(err)
 	}
-	if line["msg"] != "request answered" || line["path"] != "/api/email-configs" || line["status"] != float64(200) ||
+	if line["msg"] != "request answered" || line["ip"] != "192.0.2.1" || line["path"] != "/api/email-configs" || line["status"] != float64(200) ||
 		!strings.HasPrefix(fmt.Sprint(line["user"]), "u_") {
 		t.Errorf("line = %v", line)
 	}

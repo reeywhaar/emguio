@@ -327,7 +327,8 @@ func (sv *served) Flush() {
 
 func (sv *served) Unwrap() http.ResponseWriter { return sv.ResponseWriter }
 
-// logRequest says what was asked and how it was answered: who, what, the outcome and how long.
+// logRequest says what was asked and how it was answered: who and from where, what, the outcome
+// and how long.
 // Not the query, which holds what somebody searched for, nor the bundle's files and the health
 // check, which say nothing anybody looks for.
 func (s *Server) logRequest(r *http.Request, sv *served) {
@@ -342,7 +343,7 @@ func (s *Server) logRequest(r *http.Request, sv *served) {
 	if status >= 500 {
 		level = slog.LevelWarn
 	}
-	attrs := []any{"method", r.Method, "path", loggedPath(path), "status", status, "took", elapsed(r)}
+	attrs := []any{"ip", s.clientIP(r), "method", r.Method, "path", loggedPath(path), "status", status, "took", elapsed(r)}
 	if sv.user != "" {
 		attrs = append(attrs, "user", sv.user)
 	}
