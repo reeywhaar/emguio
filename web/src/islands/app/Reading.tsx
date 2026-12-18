@@ -131,30 +131,21 @@ function ReadingDialog({
           save.mutate();
         }}
       >
-        <Choice
-          title="Mark read when archiving"
-          note="Unread mail you archive is marked read first."
-        >
+        <Choice title="Mark read when archiving">
           <Switch
             on={draft.read_on_archive}
             label="Mark read when archiving"
             onChange={(on) => setDraft({ ...draft, read_on_archive: on })}
           />
         </Choice>
-        <Choice
-          title="Mark read when deleting"
-          note="Unread mail you move to Trash is marked read first."
-        >
+        <Choice title="Mark read when deleting">
           <Switch
             on={draft.read_on_trash}
             label="Mark read when deleting"
             onChange={(on) => setDraft({ ...draft, read_on_trash: on })}
           />
         </Choice>
-        <Choice
-          title="Mark read when marking spam"
-          note="Unread mail you move to Junk is marked read first."
-        >
+        <Choice title="Mark read when marking spam">
           <Switch
             on={draft.read_on_junk}
             label="Mark read when marking spam"
@@ -162,7 +153,7 @@ function ReadingDialog({
           />
         </Choice>
         <p className="text-xs text-muted">
-          A mail account can choose otherwise on its card.
+          A mail account can override these on its card.
         </p>
       </form>
     </Dialog>
