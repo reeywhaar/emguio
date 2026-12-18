@@ -109,9 +109,9 @@ export function Settings({
       <Account />
       <Sessions />
       <p className="text-sm text-muted">
-        A program can do what this page does, through the API:{" "}
+        A program can do what this page does, through the{" "}
         <a href="/docs" className="underline">
-          its reference
+          API
         </a>
         .
       </p>
