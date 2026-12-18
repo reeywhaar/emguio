@@ -7,7 +7,7 @@ import {
   partURL,
 } from "@app/api/actions/emailConfigs";
 import { qk } from "@app/api/keys";
-import { messageOf } from "@app/api/transport";
+import { ApiError, messageOf } from "@app/api/transport";
 import type {
   Address,
   Mailbox,
@@ -108,6 +108,30 @@ export function Reader({
       </time>
     </div>
   ) : null;
+  const back = (
+    <Link
+      href={paths.mail(config, mailbox.id, undefined, q)}
+      className="text-sm text-muted"
+    >
+      ← {labelOfMailbox(mailbox)}
+    </Link>
+  );
+
+  // Nothing to read or act on, as when no message is chosen; on a phone, still the way back.
+  if (read.error instanceof ApiError && read.error.code === "gone") {
+    return (
+      <article aria-label="Message" className="flex min-w-0 flex-1 flex-col">
+        {wide ? null : (
+          <div className="flex h-12 shrink-0 items-center border-b border-line px-2">
+            {back}
+          </div>
+        )}
+        <div className="flex flex-1 items-center justify-center">
+          <p className="text-sm text-faint">Message not found</p>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
@@ -128,12 +152,7 @@ export function Reader({
               // In the buttons' row, where it takes what they leave, or goes under them.
               <div className="min-w-0 flex-[1_1_16rem]">{sender}</div>
             ) : (
-              <Link
-                href={paths.mail(config, mailbox.id, undefined, q)}
-                className="text-sm text-muted"
-              >
-                ← {labelOfMailbox(mailbox)}
-              </Link>
+              back
             )
           }
         />

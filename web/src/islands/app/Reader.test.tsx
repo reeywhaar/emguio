@@ -426,12 +426,26 @@ describe("the reading pane", () => {
     expect(getMessage).toHaveBeenCalledTimes(1);
   });
 
-  it("says what the server said when the message cannot be had", async () => {
+  it("says only that a message gone from the server is not found", async () => {
     getMessage.mockRejectedValue(
       new ApiError(404, "gone", "This message is no longer on the server."),
     );
     open();
-    await screen.findByText("This message is no longer on the server.");
+    await screen.findByText("Message not found");
+    expect(screen.queryByText(/no longer on the server/)).toBeNull();
+    expect(screen.queryByTitle("Move to folder")).toBeNull();
+  });
+
+  it("says what the server said when the message cannot be had", async () => {
+    getMessage.mockRejectedValue(
+      new ApiError(
+        503,
+        "unreachable",
+        "The server cannot be reached right now.",
+      ),
+    );
+    open();
+    await screen.findByText("The server cannot be reached right now.");
   });
 
   it("leaves a message that is read as it is", async () => {

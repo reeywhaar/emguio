@@ -84,7 +84,7 @@ func (s *Server) messageAt(w http.ResponseWriter, r *http.Request) (*store.Email
 }
 
 // gone is what a message the server no longer has says.
-const gone = "This message is no longer on the server. It leaves the list at the next look."
+const gone = "This message is no longer on the server."
 
 // readMessage is one message for the reading pane, without its attachments: fetched from the
 // server every time it is opened, and kept nowhere.
@@ -156,7 +156,7 @@ func (s *Server) unsubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	how, err := s.mirror.Unsubscribe(r.Context(), targetOf(u, c), mb.Name, uidValidity, uid)
-	if !s.serverError(w, r, c.ID, err, "This message is no longer on the server.") {
+	if !s.serverError(w, r, c.ID, err, gone) {
 		return
 	}
 	if !how.OneClick {

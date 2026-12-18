@@ -544,7 +544,7 @@ when somebody downloads it, so a message with a large one opens as fast as one w
 Both are fetched with `BODY.PEEK` after checking that the mailbox's UIDVALIDITY is still the one
 the message's id names. Neither changes anything; marking the message read is its own job.
 One the server no longer has is a `404 gone`, and asks the mirror for a look, so it leaves the
-list too.
+list too. The pane then says only "Message not found".
 
 A filename arrives as the server passes it on: decoded from encoded words by the client, and
 from RFC 2231 — `filename*=utf-8'ru'%D0%9E…`, which Thunderbird writes any non-ASCII name in —
