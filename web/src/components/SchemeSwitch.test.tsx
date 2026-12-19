@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SchemeSwitch } from "@app/components/SchemeSwitch";
 
@@ -12,6 +12,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   localStorage.clear();
   dispatchEvent(new CustomEvent("schemechange", { detail: "system" }));
 });
@@ -46,6 +47,18 @@ describe("the scheme switch", () => {
       }),
     );
     expect(document.documentElement.dataset.scheme).toBe("dark");
+  });
+
+  it("loads again in an iOS home-screen app, whose status bar is colored only then", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { reload });
+    render(<SchemeSwitch />);
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(reload).not.toHaveBeenCalled();
+
+    vi.stubGlobal("navigator", { standalone: true });
+    fireEvent.click(screen.getByRole("button", { name: "Light" }));
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it("colors the browser's bars as the scheme chosen", () => {

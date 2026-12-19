@@ -24,4 +24,6 @@ export function setScheme(scheme: Scheme) {
     // Storage refused, as in a private window: the choice holds until the page is left.
   }
   dispatchEvent(new CustomEvent("schemechange", { detail: scheme }));
+  // An iOS home-screen app colors its status bar as the page loads, and only then.
+  if ((navigator as { standalone?: boolean }).standalone) location.reload();
 }
