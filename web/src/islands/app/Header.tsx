@@ -8,6 +8,7 @@ import type { EmailConfig } from "@app/api/types";
 import { Dummy } from "@app/components/Dummy";
 import { OverflowMark, PlusMark, ProfileMark } from "@app/components/icons";
 import { Menu } from "@app/components/Menu";
+import { SchemeSwitch } from "@app/components/SchemeSwitch";
 import { Wordmark } from "@app/components/Wordmark";
 import { AccountName } from "@app/islands/app/AccountName";
 import { labelOf, pick, turnedOn } from "@app/islands/app/emailConfig";
@@ -18,8 +19,8 @@ import { paths, type Route } from "@app/islands/app/route";
 import { useMatches, WIDER_THAN_PHONE } from "@app/media";
 
 /**
- * The bar across the top: which email config is open, and who is signed in, which opens
- * Settings.
+ * The bar across the top: which email config is open, the color scheme, and who is signed in,
+ * which opens Settings.
  *
  * One config at a time, chosen here. Nothing anywhere shows two at once.
  */
@@ -56,6 +57,7 @@ export function Header({ route }: { route: Route }) {
           ) : null}
         </span>
       )}
+      <SchemeSwitch />
       <Link
         href={paths.settings}
         title="Settings"

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: as the page is drawn, which is not always as the system is. */
+@custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));
+
 /*
  * Semantic tokens, not colors. Components name what a color is for; this is the only file
  * that says what those are.
@@ -35,28 +38,27 @@
   --color-warn: #b45309;
 }
 
-/* A plain override of the same variables rather than a second @theme: @theme is hoisted to the
-   top level whatever it is nested in, so one inside a media query replaces the light values for
-   everybody. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #202226;
-    --color-page: #17181b;
-    --color-surface: #1c1d21;
-    --color-fg: #e7e9ee;
-    --color-muted: #a2a8b4;
-    --color-faint: #7d8490;
-    --color-line: #31343a;
-    --color-fill: #2a2c31;
-    --color-shade: rgb(255 255 255 / 0.06);
-    --color-control: #2f2d2a;
-    --color-control-hover: #393632;
-    --color-brand: #818cf8;
-    --color-brand-ink: #111113;
-    --color-accent: #f87171;
-    --color-ok: #4ade80;
-    --color-warn: #f59e0b;
-  }
+/* Dark when public/scheme.js says so, which is the system's scheme unless one is chosen. A plain
+   override of the same variables rather than a second @theme: @theme is hoisted to the top level
+   whatever it is nested in, and replaces the light values for everybody. */
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --color-bg: #202226;
+  --color-page: #17181b;
+  --color-surface: #1c1d21;
+  --color-fg: #e7e9ee;
+  --color-muted: #a2a8b4;
+  --color-faint: #7d8490;
+  --color-line: #31343a;
+  --color-fill: #2a2c31;
+  --color-shade: rgb(255 255 255 / 0.06);
+  --color-control: #2f2d2a;
+  --color-control-hover: #393632;
+  --color-brand: #818cf8;
+  --color-brand-ink: #111113;
+  --color-accent: #f87171;
+  --color-ok: #4ade80;
+  --color-warn: #f59e0b;
 }
 
 /* Everything that is not a field takes a ring. focus-visible, so a click does not leave one,
@@ -68,7 +70,7 @@
 
 /* Without this a light page renders a dark-mode select, and the first paint flashes. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   accent-color: var(--color-brand);
 }
 
@@ -123,13 +125,11 @@ body {
     opacity: 0.5;
     cursor: default;
   }
-  @media (prefers-color-scheme: dark) {
-    input[type="checkbox"]:checked {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5'/%3E%3C/svg%3E");
-    }
-    input[type="checkbox"]:indeterminate {
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4.5 8h7'/%3E%3C/svg%3E");
-    }
+  :root[data-scheme="dark"] input[type="checkbox"]:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5'/%3E%3C/svg%3E");
+  }
+  :root[data-scheme="dark"] input[type="checkbox"]:indeterminate {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4.5 8h7'/%3E%3C/svg%3E");
   }
 }
 

@@ -7,17 +7,20 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <!-- Two, or the browser chrome disagrees with the page in one of the two modes. -->
+    <!-- One a scheme, or the browser chrome disagrees with the page in the other. -->
     <meta
       name="theme-color"
       media="(prefers-color-scheme: light)"
+      data-scheme="light"
       content="#ebeae9"
     />
     <meta
       name="theme-color"
       media="(prefers-color-scheme: dark)"
+      data-scheme="dark"
       content="#2a2724"
     />
+    <script src="/scheme.js"></script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon.png" />

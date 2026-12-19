@@ -237,3 +237,33 @@ export const ChevronMark = () => (
     <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
   </Mark>
 );
+
+/** 24 units, as these are drawn, at the 1.5px stroke of the 16-unit marks. */
+const wide = { ...box, viewBox: "0 0 24 24", strokeWidth: 2.25 };
+
+/** Yin and yang: light and dark both, as the system says. */
+export const YinYangMark = () => (
+  <svg {...wide} aria-hidden="true">
+    <circle cx="12" cy="12" r="9" />
+    <path
+      d="M12 3a9 9 0 0 1 0 18a4.5 4.5 0 0 1 0-9a4.5 4.5 0 0 0 0-9ZM13.6 16.5a1.6 1.6 0 1 0-3.2 0a1.6 1.6 0 1 0 3.2 0Z"
+      fill="currentColor"
+      fillRule="evenodd"
+      stroke="none"
+    />
+    <circle cx="12" cy="7.5" r="1.6" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const SunMark = () => (
+  <svg {...wide} aria-hidden="true">
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+  </svg>
+);
+
+export const MoonMark = () => (
+  <svg {...wide} aria-hidden="true">
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </svg>
+);
