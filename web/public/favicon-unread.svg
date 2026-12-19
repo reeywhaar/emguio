@@ -2,10 +2,6 @@
   <style>
     .body { fill: #ef6500 }
     .flap { stroke: #fff }
-    @media (prefers-color-scheme: dark) {
-      .body { fill: #818cf8 }
-      .flap { stroke: #111113 }
-    }
   </style>
   <mask id="gap">
     <rect width="32" height="32" fill="#fff"/>

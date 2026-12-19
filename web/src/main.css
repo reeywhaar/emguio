@@ -11,7 +11,7 @@
  * ground, never by a shadow.
  *
  * brand is what the application does; accent is what it refuses. brand-ink is what can be read
- * on top of the brand, and flips with the theme because the brand does.
+ * on top of the brand. The brand is the same in both themes.
  *
  * Light is the base; dark is an override. The alternative was a dark: variant on every
  * className in the application, half of which somebody eventually forgets.
@@ -54,8 +54,6 @@
   --color-shade: rgb(255 255 255 / 0.06);
   --color-control: #2f2d2a;
   --color-control-hover: #393632;
-  --color-brand: #818cf8;
-  --color-brand-ink: #111113;
   --color-accent: #f87171;
   --color-ok: #4ade80;
   --color-warn: #f59e0b;
@@ -124,12 +122,6 @@ body {
   input[type="checkbox"]:disabled {
     opacity: 0.5;
     cursor: default;
-  }
-  :root[data-scheme="dark"] input[type="checkbox"]:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5'/%3E%3C/svg%3E");
-  }
-  :root[data-scheme="dark"] input[type="checkbox"]:indeterminate {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4.5 8h7'/%3E%3C/svg%3E");
   }
 }
 
