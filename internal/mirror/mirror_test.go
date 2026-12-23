@@ -488,6 +488,29 @@ func TestNewMailIsKeptAsItArrives(t *testing.T) {
 	eventually(t, func() bool { return subjects(w.window()) == "Third, Second, First" })
 }
 
+// A server whose SELECT counts INBOX otherwise than its STATUS, as mailio did for a message it had
+// lost track of, has INBOX looked at once more and then waited on under IDLE: looked at again for
+// a difference that stays, it was looked at a thousand times a second. New mail still arrives.
+func TestAServerCountingInboxTwoWaysIsWaitedOnRatherThanLookedAtAgainAndAgain(t *testing.T) {
+	cert := connecttest.NewCert(t)
+	said := &transcript{}
+	port := connecttest.IMAPMiscounting(t, cert, connect.Implicit, "misha", "hunter2", said)
+	w := newWorldAt(t, "hunter2", cert, port, said)
+	w.deliver("INBOX", 1, "alice@example.com", "First")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go w.mirror.Run(ctx)
+	eventually(t, func() bool { return w.said.commands("IDLE") > 0 })
+	statuses := w.said.commands("STATUS")
+	time.Sleep(300 * time.Millisecond)
+	if more := w.said.commands("STATUS") - statuses; more > 0 {
+		t.Errorf("INBOX was asked about %d times more while the session waited", more)
+	}
+
+	w.deliver("INBOX", 2, "alice@example.com", "Second")
+	eventually(t, func() bool { return subjects(w.window()) == "Second, First" })
+}
+
 // A look somebody asked for is said to be done though it found nothing new: they are waiting.
 func TestALookAskedForIsToldEvenWhenNothingMoved(t *testing.T) {
 	w := newWorld(t, "hunter2")

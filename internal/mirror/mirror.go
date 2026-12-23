@@ -378,8 +378,25 @@ func (s *session) wait(ctx context.Context, tick <-chan time.Time, wake <-chan s
 		default:
 		}
 		if saw := s.saw; saw != nil && (data.NumMessages != saw.Messages || uint32(data.UIDNext) != saw.UIDNext) {
-			s.unselect()
-			return arrived, nil
+			var now miscount
+			now.status.messages, now.status.uidNext = saw.Messages, saw.UIDNext
+			now.selected.messages, now.selected.uidNext = data.NumMessages, uint32(data.UIDNext)
+			// The same difference again, after the pass it sent for found INBOX as before, is a
+			// server counting INBOX two ways, not mail arriving: looked at again for it, INBOX
+			// would be looked at a thousand times a second. It is waited on under IDLE instead.
+			if now != s.miscounted {
+				s.miscounted = now
+				s.unselect()
+				return arrived, nil
+			}
+			if !s.warned {
+				s.warned = true
+				s.m.log.Warn("mail server counts INBOX one way when it is opened and another when asked",
+					append(who(s.target), "opened_messages", data.NumMessages, "asked_messages", saw.Messages,
+						"opened_uid_next", uint32(data.UIDNext), "asked_uid_next", saw.UIDNext)...)
+			}
+		} else {
+			s.miscounted = miscount{}
 		}
 		if idle, err = s.client.Idle(); err != nil {
 			return ticked, err

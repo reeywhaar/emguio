@@ -44,6 +44,15 @@ type session struct {
 	news *news
 	// saw is INBOX as the last pass found it.
 	saw *store.MailboxStatus
+	// miscounted is the last SELECT of INBOX that disagreed with saw, and warned whether the server
+	// has been said to count INBOX two ways.
+	miscounted miscount
+	warned     bool
+}
+
+// miscount is a SELECT of INBOX disagreeing with the STATUS of the pass before it.
+type miscount struct {
+	status, selected struct{ messages, uidNext uint32 }
 }
 
 // pass brings what is kept up to date: on a full pass the list of mailboxes and every one's counts

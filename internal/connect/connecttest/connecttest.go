@@ -103,6 +103,18 @@ func IMAPWith(t testing.TB, cert *Cert, mode, username, password string, caps im
 // that cares how many commands something took.
 func IMAPSaying(t testing.TB, cert *Cert, mode, username, password string, caps imap.CapSet, said io.Writer) int {
 	t.Helper()
+	return imapServing(t, cert, mode, username, password, caps, said, 0)
+}
+
+// IMAPMiscounting is IMAPSaying whose SELECT counts one message more than its STATUS does, as
+// mailio's did for a message it had lost track of.
+func IMAPMiscounting(t testing.TB, cert *Cert, mode, username, password string, said io.Writer) int {
+	t.Helper()
+	return imapServing(t, cert, mode, username, password, Modern, said, 1)
+}
+
+func imapServing(t testing.TB, cert *Cert, mode, username, password string, caps imap.CapSet, said io.Writer, extra uint32) int {
+	t.Helper()
 	user := imapmemserver.NewUser(username, password)
 	if err := user.Create("INBOX", nil); err != nil {
 		t.Fatal(err)
@@ -110,7 +122,7 @@ func IMAPSaying(t testing.TB, cert *Cert, mode, username, password string, caps 
 
 	opts := &imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return &snapshot{UserSession: imapmemserver.NewUserSession(user)}, nil, nil
+			return &snapshot{UserSession: imapmemserver.NewUserSession(user), extra: extra}, nil, nil
 		},
 		Caps:         caps,
 		Logger:       log.New(io.Discard, "", 0),
@@ -132,12 +144,15 @@ func IMAPSaying(t testing.TB, cert *Cert, mode, username, password string, caps 
 type snapshot struct {
 	*imapmemserver.UserSession
 	uidNext imap.UID
+	// extra is how many messages more a SELECT counts than the mailbox holds.
+	extra uint32
 }
 
 func (s *snapshot) Select(mailbox string, options *imap.SelectOptions) (*imap.SelectData, error) {
 	data, err := s.UserSession.Select(mailbox, options)
 	if err == nil {
 		s.uidNext = data.UIDNext
+		data.NumMessages += s.extra
 	}
 	return data, err
 }

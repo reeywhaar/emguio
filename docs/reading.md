@@ -357,7 +357,10 @@ inactivity timeout. On a server without `IDLE`, INBOX is looked at every minute 
 
 Mail that arrives while a pass is under way is said before anybody waits for it. So the wait,
 opening INBOX, compares its count and `UIDNEXT` with what the pass found, and looks again when
-they differ rather than waiting for the next message to say so.
+they differ rather than waiting for the next message to say so. The same difference again, right
+after the look it sent for, is a server counting INBOX one way when it is opened and another when
+asked, not mail: the worker waits with `IDLE` anyway and logs it once a connection, rather than
+looking again a thousand times a second.
 
 A window is opened on every pass that looks at its folder rather than only when `STATUS` has
 moved: a flag changed elsewhere — a star — moves no number `STATUS` reports, and a window's flags
