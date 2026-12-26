@@ -11,7 +11,8 @@ That builds the frontend and a Linux binary, and starts in Docker a Dovecot hold
 `smtp.example.com` and publishes both as `autoconfig.example.com`, and emguio on an empty data
 directory, with certificates made for the run and nothing outside resolving. Then it walks the
 install in headless Chromium over the DevTools protocol — the invitation, the mail account, the
-mail, and the mail on a phone — and overwrites the PNGs here. Everything it starts is stopped on the way out. Each PNG says
+mail, and the mail on a phone — then what a user does with it: a message dragged onto a folder,
+a message's menu, a selection, a reply. It overwrites the PNGs here. Everything it starts is stopped on the way out. Each PNG says
 its density, 72 dpi times `SCALE`, as a macOS screenshot does.
 
 emguio runs in a container even on a Mac: a binary built for macOS trusts only the system's
@@ -40,6 +41,12 @@ by the same [`web/scripts/mail.mjs`](../../web/scripts/mail.mjs).
 the folder it is in, how long ago it came, its flags, the one it answers, its attachments, and,
 for a newsletter, the address it says to unsubscribe at. Each is dated how long ago it came,
 which is the order a list is in.
+
+**Light and dark.** The mail and the phone are each taken twice, in the run's theme and the
+other, as the header's switch draws it, and laid out into one picture by the same Chromium: the
+mail split corner to corner, the phones side by side, their corners rounded. What is not drawn on
+is transparent, so the pictures sit on GitHub's light page and its dark one alike. The four
+pictures under them are cropped to one size, so they line up two by two.
 
 **The shots** are the list at the bottom of
 [`capture.mjs`](../../web/scripts/screenshots/capture.mjs), in the install's order: where to go,

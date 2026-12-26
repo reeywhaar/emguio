@@ -3,6 +3,36 @@
 A self-hosted webmail client. Each user adds the mail servers they read from — an incoming
 IMAP server and, optionally, an outgoing SMTP one — and reads their mail in the browser.
 
+<a href="docs/screenshots/mail.png"><img src="docs/screenshots/mail.png" alt="The mail, in the light theme and the dark"></a>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/drag.png"><img src="docs/screenshots/drag.png" alt="A message dragged onto a folder"></a>
+      <br><b>Drag mail onto a folder</b> to move it there.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="A message's menu, opened with a right click"></a>
+      <br><b>Right-click a message</b> to act on it.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/select.png"><img src="docs/screenshots/select.png" alt="Three messages selected, with what can be done to them"></a>
+      <br><b>Select several</b> and act on them all at once.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/reply.png"><img src="docs/screenshots/reply.png" alt="A reply being written"></a>
+      <br><b>Reply</b> over your mail. It is kept in Drafts as you write.
+    </td>
+  </tr>
+</table>
+
+<p align="center"><a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" width="560" alt="The mail on a phone, in the light theme and the dark"></a></p>
+
+Light or dark, or as your system is. Invented mail, captured from the real thing by
+`npm --prefix web run screenshots`; see [docs/screenshots](docs/screenshots/).
+
 - **Self-hosted.** One static binary, one SQLite file, one port.
 - **Invitation only.** A user exists because somebody with a shell on the host printed a link.
 - **Email configs belong to the user.** Added in Settings rather than in a config file, and never
@@ -146,16 +176,8 @@ anything is saved.
 
 ### 5. Read your mail
 
-[![The mail](docs/screenshots/mail.png)](docs/screenshots/mail.png)
-
-On a phone:
-
-<a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" width="320" alt="The mail on a phone"></a>
-
-Invented mail, captured from the real thing by `npm --prefix web run screenshots`; see
-[docs/screenshots](docs/screenshots/).
-
-More users with `docker compose exec emguio emguio invite`.
+Your mail is there, as in the pictures at the top. More users with
+`docker compose exec emguio emguio invite`.
 
 ## Try it
 

@@ -7,8 +7,8 @@
 // Builds the frontend and a Linux binary, and starts in Docker a mail server holding seed.mjs's
 // mail as imap.example.com, a stand-in that answers as smtp.example.com and publishes their
 // settings as autoconfig.example.com, and an emguio on an empty data directory. Then walks the install in headless Chromium over the
-// DevTools protocol — the invitation, the mail account, the mail — and overwrites the PNGs in
-// docs/screenshots. Everything it starts is stopped on the way out.
+// DevTools protocol — the invitation, the mail account, the mail — and what a user does with it
+// after, and overwrites the PNGs in docs/screenshots. Everything it starts is stopped on the way out.
 //
 //   SCALE=2      device pixels per CSS pixel
 //   THEME=light  or dark
@@ -650,10 +650,167 @@ const still = () =>
     return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))));
   })()`);
 
-// The install, in order: each shot brings the page to a step and is taken there; then completes
-// it, whether or not it was taken, since the next one starts where it left off. A shot is the
-// whole window unless it names an element, which is photographed alone; phone takes it as a
-// phone does.
+/** The other theme from the run's, which some pictures show beside it. */
+const OTHER = THEME === "dark" ? "light" : "dark";
+
+/** The page as it is, drawn in the other theme as the header's switch draws it, then back. */
+async function inOther() {
+  const draw = async (scheme, shown) => {
+    await browser.eval(
+      `(dispatchEvent(new CustomEvent("schemechange", { detail: ${JSON.stringify(scheme)} })), true)`,
+    );
+    await until(`the ${shown} theme`, () =>
+      browser.eval(
+        `document.documentElement.dataset.scheme === ${JSON.stringify(shown)}`,
+      ),
+    );
+    await still();
+  };
+  await draw(OTHER, OTHER);
+  const png = await browser.png();
+  await draw("system", THEME);
+  return png;
+}
+
+/** A PNG as an image's address. */
+const url = (png) => `data:image/png;base64,${png.toString("base64")}`;
+
+/**
+ * Pictures laid out into one by the page html, width by height CSS pixels, on nothing: what is
+ * not drawn on is transparent. Each goes in at the scale it was taken, so it stays as sharp.
+ */
+async function laidOut(html, width, height) {
+  await browser.load("about:blank");
+  await browser.send("Emulation.setDefaultBackgroundColorOverride", {
+    color: { r: 0, g: 0, b: 0, a: 0 },
+  });
+  await browser.viewport(width, height, SCALE);
+  await browser.eval(
+    `(document.documentElement.innerHTML = ${JSON.stringify(html)}, true)`,
+  );
+  await until("the pictures to decode", () =>
+    browser.eval(
+      "Promise.all([...document.images].map((i) => i.decode())).then(() => true)",
+    ),
+  );
+  const png = await browser.png();
+  await browser.send("Emulation.setDefaultBackgroundColorOverride", {});
+  return png;
+}
+
+/** A picture's corners rounded, and a hairline round it that shows on light and dark alike. */
+const framed = (radius) => `
+  .frame { position: relative; overflow: hidden; border-radius: ${radius}px }
+  .frame img { display: block; width: 100%; height: 100% }
+  .frame::after { content: ""; position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.4) }`;
+
+/** Two pictures of one window, the run's theme and the other, split corner to corner. */
+const split = (a, b, width, height) =>
+  laidOut(
+    `<head><style>body { margin: 0 } ${framed(12)}
+      .frame { width: ${width}px; height: ${height}px }
+      .frame img { position: absolute; inset: 0 }
+      .frame .other { clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%) }
+    </style></head><body><div class="frame"><img src="${url(a)}"><img class="other" src="${url(b)}"></div></body>`,
+    width,
+    height,
+  );
+
+/** Two pictures of a phone, side by side. */
+const pair = (a, b, width, height) => {
+  const gap = 48;
+  return laidOut(
+    `<head><style>body { margin: 0; display: flex; gap: ${gap}px } ${framed(28)}
+      .frame { width: ${width}px; height: ${height}px }
+    </style></head><body><div class="frame"><img src="${url(a)}"></div><div class="frame"><img src="${url(b)}"></div></body>`,
+    width * 2 + gap,
+    height,
+  );
+};
+
+/**
+ * A 4:3 region of one size round what the elements an expression finds take together, larger only
+ * where they need it, so the pictures side by side in the README match. It stays inside what within
+ * finds, or the window: a picture cut at the edge of a pane rather than through the next one.
+ */
+const tile = (elements, within = "[]", margin = 24) =>
+  browser.eval(`(() => {
+    const union = (els) => {
+      const rects = els.map((el) => el.getBoundingClientRect());
+      const left = Math.min(...rects.map((r) => r.left)), top = Math.min(...rects.map((r) => r.top));
+      return { x: left, y: top, w: Math.max(...rects.map((r) => r.right)) - left, h: Math.max(...rects.map((r) => r.bottom)) - top };
+    };
+    const bounds = (${within}).length ? union(${within}) : { x: 0, y: 0, w: innerWidth, h: innerHeight };
+    const u = union(${elements});
+    const aspect = 4 / 3;
+    let w = Math.max(704, u.w + 2 * ${margin}, (u.h + 2 * ${margin}) * aspect), h = w / aspect;
+    let x = u.x + u.w / 2 - w / 2, y = u.y + u.h / 2 - h / 2;
+    if (w > bounds.w) { y += (h - bounds.w / aspect) / 2; w = bounds.w; h = w / aspect; }
+    if (h > bounds.h) { x += (w - bounds.h * aspect) / 2; h = bounds.h; w = h * aspect; }
+    x = Math.min(Math.max(x, bounds.x), bounds.x + bounds.w - w);
+    y = Math.min(Math.max(y, bounds.y), bounds.y + bounds.h - h);
+    return { x: Math.round(x), y: Math.round(y), width: Math.round(w), height: Math.round(h) };
+  })()`);
+
+/** Inbox's list and the folders beside it, as an expression: what a picture of them stays in. */
+const listAndFolders = `[document.querySelector("aside"), document.querySelector("ul[aria-label=Messages]").closest("section")]`;
+
+/** Inbox open on a computer, with the message message open beside it if one is named. */
+async function inbox(subject) {
+  const config = (await api("/api/email-configs")).email_configs[0];
+  const box = (
+    await api(`/api/email-configs/${config.id}/mailboxes`)
+  ).mailboxes.find((mb) => mb.special_use === "inbox");
+  const open = subject
+    ? (
+        await api(
+          `/api/email-configs/${config.id}/mailboxes/${box.id}/messages`,
+        )
+      ).messages.find((m) => m.subject === subject)
+    : null;
+  // From a blank page: the last shot's is often this same address, still at work.
+  await browser.load("about:blank");
+  await browser.open(`/c/${config.id}/${box.id}${open ? `/${open.id}` : ""}`);
+  await until("Inbox's list", () =>
+    browser.eval(
+      `document.querySelectorAll("ul[aria-label=Messages] li").length > 4`,
+    ),
+  );
+  if (open) {
+    await until("the message to be read", () =>
+      browser.eval(`!!document.querySelector("article h2")`),
+    );
+  }
+}
+
+/** Selection mode left as a person leaves it, and whatever a shot drew over the page taken off. */
+async function doneSelecting() {
+  await browser.eval(`(() => {
+    for (const el of document.querySelectorAll("[data-shot]")) el.remove();
+    document.querySelector("button[aria-label='Done selecting']")?.click();
+    return true;
+  })()`);
+  await until("the selection to close", () =>
+    browser.eval(
+      `!document.querySelector("button[aria-label='Done selecting']")`,
+    ),
+  );
+}
+
+/** A row of Inbox's list, by its subject, as an expression. */
+const row = (subject) =>
+  `[...document.querySelectorAll("ul[aria-label=Messages] li")].find((li) => li.textContent.includes(${JSON.stringify(subject)}))`;
+
+/** A folder down the side, by its name, as an expression. */
+const folder = (name) =>
+  `[...document.querySelectorAll("nav[aria-label=Folders] a")].find((a) => a.textContent.trim().startsWith(${JSON.stringify(name)}))`;
+
+// The install, in order, then what a user does with the mail: each shot brings the page to a step
+// and is taken there; then completes it, whether or not it was taken, since the next one starts
+// where it left off. A shot is the whole window unless it names an element, which is photographed
+// alone, or a region; phone takes it as a phone does. compose makes the picture taken into the one
+// kept: the mail and the phone beside themselves in the other theme.
 const shots = [
   {
     name: "invite",
@@ -786,6 +943,7 @@ const shots = [
         ),
       );
     },
+    compose: async (png) => split(png, await inOther(), 1280, 800),
   },
   {
     name: "phone",
@@ -806,6 +964,143 @@ const shots = [
         browser.eval(
           `[...document.querySelectorAll("ul[aria-label=Messages] li")].some((li) => li.textContent.includes("Conversation of"))`,
         ),
+      );
+    },
+    compose: async (png) => pair(png, await inOther(), 390, 844),
+  },
+  {
+    name: "drag",
+    window: [1280, 800],
+    go: async () => {
+      await inbox(keyed[opened].subject);
+      // Two ticked, so the picture says which go; the folder's name left uncovered, so it says where.
+      await browser.eval(
+        `(document.querySelector("button[aria-label='Select messages']").click(), true)`,
+      );
+      await until("the checkboxes", () =>
+        browser.eval(`!!${row("The lab results")}?.querySelector("input")`),
+      );
+      await browser.eval(`(() => {
+        for (const li of [${row("Your watch is ready")}, ${row("The lab results")}]) li.querySelector("input").click();
+        return true;
+      })()`);
+      await until("two selected", () =>
+        browser.eval(
+          `document.querySelectorAll("ul[aria-label=Messages] li input:checked").length === 2`,
+        ),
+      );
+      // A drag the page cannot tell from a mouse's, held over the folder. What the browser draws
+      // under the pointer is not in a picture of the page, so it is drawn here as the app makes it.
+      await browser.eval(`(() => {
+        const from = ${row("The lab results")}?.querySelector("[draggable=true]");
+        const to = ${folder("Harvard")};
+        if (!from || !to) throw new Error("nothing to drag, or nowhere to");
+        const carried = new DataTransfer();
+        const r = to.getBoundingClientRect();
+        const x = r.right - 56, y = r.top + r.height / 2;
+        const send = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: carried, clientX: x, clientY: y }));
+        send(from, "dragstart");
+        send(to, "dragenter");
+        send(to, "dragover");
+        const label = document.createElement("div");
+        label.dataset.shot = "";
+        label.textContent = "2 messages";
+        label.className = "fixed max-w-64 truncate rounded-md border border-line bg-bg px-3 py-1.5 text-sm text-fg shadow-lg";
+        label.style.cssText = "left:" + (x + 8) + "px;top:" + (y + 14) + "px;opacity:0.92;z-index:60";
+        const pointer = document.createElement("div");
+        pointer.dataset.shot = "";
+        pointer.style.cssText = "position:fixed;left:" + x + "px;top:" + y + "px;z-index:61";
+        pointer.innerHTML = '<svg width="17" height="24" viewBox="0 0 17 24"><path d="M1.5 1.5v18l4.6-4.4 3.2 7.2 3-1.3-3.1-7h6.3z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+        document.body.append(label, pointer);
+        return true;
+      })()`);
+      await until("the folder to take it", () =>
+        browser.eval(
+          `!!${folder("Harvard")}?.classList.contains("ring-brand")`,
+        ),
+      );
+    },
+    region: () =>
+      tile(
+        `[${folder("Inbox")}, ${folder("Travel")}, ${row("Your watch is ready")}, ${row("The lab results")}, ...document.querySelectorAll("[data-shot]")]`,
+        listAndFolders,
+      ),
+    then: async () => {
+      await browser.eval(`(() => {
+        const carried = new DataTransfer();
+        ${folder("Harvard")}.dispatchEvent(new DragEvent("dragleave", { bubbles: true, dataTransfer: carried }));
+        ${row("The lab results")}.querySelector("[draggable=true]").dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: carried }));
+        return true;
+      })()`);
+      await doneSelecting();
+    },
+  },
+  {
+    name: "menu",
+    window: [1280, 800],
+    go: async () => {
+      await inbox(keyed[opened].subject);
+      await browser.eval(`(() => {
+        const li = ${row("Your watch is ready")};
+        const r = li.getBoundingClientRect();
+        li.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: r.left + 120, clientY: r.top + 34 }));
+        return true;
+      })()`);
+      await until("the menu", () =>
+        browser.eval(`!!document.querySelector("[role=menu]")`),
+      );
+    },
+    region: () =>
+      tile(
+        `[${row("Your watch is ready")}, document.querySelector("[role=menu]")]`,
+        listAndFolders,
+      ),
+  },
+  {
+    name: "select",
+    window: [1280, 800],
+    go: async () => {
+      await inbox(keyed[opened].subject);
+      await browser.eval(
+        `(document.querySelector("button[aria-label='Select messages']").click(), true)`,
+      );
+      await until("the checkboxes", () =>
+        browser.eval(
+          `document.querySelectorAll("ul[aria-label=Messages] li input[type=checkbox]").length > 4`,
+        ),
+      );
+      await browser.eval(`(() => {
+        const boxes = document.querySelectorAll("ul[aria-label=Messages] li input[type=checkbox]");
+        for (const at of [1, 2, 3]) boxes[at].click();
+        return true;
+      })()`);
+      await until("three selected", () =>
+        browser.eval(
+          `document.querySelectorAll("ul[aria-label=Messages] li input[type=checkbox]:checked").length === 3`,
+        ),
+      );
+    },
+    region: () =>
+      tile(
+        `[document.querySelector("input[aria-label='Select all']").closest("div.border-b"), ...[...document.querySelectorAll("ul[aria-label=Messages] li")].slice(0, 4), ${folder("Inbox")}]`,
+        listAndFolders,
+      ),
+    then: doneSelecting,
+  },
+  {
+    name: "reply",
+    // Short enough that the window fits a picture the size of the others.
+    window: [1280, 600],
+    region: () => tile(`[document.querySelector("dialog[open]")]`),
+    go: async () => {
+      await inbox(keyed[opened].subject);
+      await click("article button", "Reply");
+      await until("the reply", () =>
+        browser.eval(`!!document.querySelector("dialog[open] textarea")`),
+      );
+      await type(
+        `document.querySelector("dialog[open] textarea")`,
+        "One ending, then. The golden ratio chapter comes Friday, as promised.",
       );
     },
   },
@@ -830,9 +1125,12 @@ for (const shot of shots) {
     awaiting = "the page to come to rest";
     await still();
     if (NOTES && shot.notes) await annotate(shot.notes);
-    const clip = shot.element ? await around(shot.element) : undefined;
+    const clip = shot.element
+      ? await around(shot.element)
+      : await shot.region?.();
     const file = join(OUT, `${shot.name}.png`);
-    const png = stamp(await browser.png(clip), SCALE);
+    const photo = await browser.png(clip);
+    const png = stamp(shot.compose ? await shot.compose(photo) : photo, SCALE);
     const before = existsSync(file) ? readFileSync(file) : null;
     if (before && alike(before, png, SCALE)) {
       // The same picture, kept; its metadata brought up to date if the stamp has changed.

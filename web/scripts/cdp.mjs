@@ -27,6 +27,9 @@ export function findChromium() {
 }
 
 /** One CDP connection, with commands addressed to a page session. */
+/** How long one call to the browser may take. */
+const CALL = 10_000;
+
 export class Browser {
   #ws;
   #next = 1;
@@ -84,6 +87,12 @@ export class Browser {
     });
     this.#ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
+      // A "Leave site?" the page asks on the way out is agreed to: left open, it holds the page,
+      // and nothing asked of it answers.
+      if (msg.method === "Page.javascriptDialogOpening") {
+        this.send("Page.handleJavaScriptDialog", { accept: true });
+        return;
+      }
       const waiting = this.#pending.get(msg.id);
       if (!waiting) return;
       this.#pending.delete(msg.id);
@@ -111,17 +120,28 @@ export class Browser {
     if (this.#session && !method.startsWith("Target."))
       message.sessionId = this.#session;
     this.#ws.send(JSON.stringify(message));
-    return new Promise((resolve, reject) =>
-      this.#pending.set(id, { resolve, reject }),
-    );
+    // A call sent as a page is swapped for the next can go unanswered: given up on, so whoever
+    // polls asks again rather than waiting for good.
+    return new Promise((resolve, reject) => {
+      const limit = setTimeout(() => {
+        this.#pending.delete(id);
+        reject(new Error(`${method}: no answer in ${CALL / 1000} seconds`));
+      }, CALL);
+      this.#pending.set(id, {
+        resolve: (v) => (clearTimeout(limit), resolve(v)),
+        reject: (e) => (clearTimeout(limit), reject(e)),
+      });
+    });
   }
 
   /** Navigates and waits for the island to have rendered something. */
   async open(path) {
+    // The page being left is marked, or its island, still drawn, would pass for the new one's.
+    await this.eval("(window.__left = true)").catch(() => {});
     await this.send("Page.navigate", { url: this.base + path });
     await waitFor(async () => {
       const value = await this.eval(
-        "document.querySelector('#root')?.children.length ?? 0",
+        "window.__left ? 0 : (document.querySelector('#root')?.children.length ?? 0)",
       );
       return value > 0 ? value : undefined;
     });
