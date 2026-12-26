@@ -42,6 +42,9 @@ export class Browser {
       chromium,
       [
         "--headless=new",
+        // A page left would stay in it with its event stream open, and a browser has six connections
+        // to a server over HTTP/1.1: a few pages on, the next one is left waiting for one.
+        "--disable-features=BackForwardCache",
         `--remote-debugging-port=${port}`,
         `--user-data-dir=${profile}`,
         "--no-first-run",

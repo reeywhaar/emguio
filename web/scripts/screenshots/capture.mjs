@@ -997,7 +997,7 @@ const shots = [
         if (!from || !to) throw new Error("nothing to drag, or nowhere to");
         const carried = new DataTransfer();
         const r = to.getBoundingClientRect();
-        const x = r.right - 56, y = r.top + r.height / 2;
+        const x = r.left + 120, y = r.top + r.height / 2;
         const send = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: carried, clientX: x, clientY: y }));
         send(from, "dragstart");
         send(to, "dragenter");
@@ -1095,13 +1095,15 @@ const shots = [
     go: async () => {
       await inbox(keyed[opened].subject);
       await click("article button", "Reply");
+      // Written in a frame, which takes the cursor once it is drawn.
       await until("the reply", () =>
-        browser.eval(`!!document.querySelector("dialog[open] textarea")`),
+        browser.eval(
+          `document.activeElement?.title === "Message" && document.activeElement.contentDocument.activeElement.isContentEditable`,
+        ),
       );
-      await type(
-        `document.querySelector("dialog[open] textarea")`,
-        "One ending, then. The golden ratio chapter comes Friday, as promised.",
-      );
+      await browser.send("Input.insertText", {
+        text: "One ending, then. The golden ratio chapter comes Friday, as promised.",
+      });
     },
   },
 ];
