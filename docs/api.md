@@ -501,7 +501,7 @@ It is the list's message object, with these besides:
 | `reply_to` | Where its sender asks replies to go. |
 | `bcc` | Only where the message keeps it: a draft, or some clients' sent copies. |
 | `text` | Its plain-text body; empty when it has none. |
-| `html_text` | Its HTML body as text, for a message with no plain text: what a reply quotes. Empty otherwise. |
+| `html_text` | Its HTML body as text, for a message with no plain text. Empty otherwise. |
 | `html` | Its HTML body, sanitized; empty when it has none. |
 | `held_images` | How many remote images are held back. Above 0 only in a Junk folder. |
 | `parts` | Its other parts: attachments, and the images its HTML shows. |
@@ -875,6 +875,7 @@ leaves first, for at most two minutes.
 | `to`, `cc`, `bcc` | As typed: addresses apart by commas, each with a name or without, like `Bob Jones <bob@example.org>, ann@example.com`. At least one address across the three. |
 | `subject` | Runs of spaces and line breaks become one space. |
 | `text` | The body, as plain text. |
+| `html` | The body with formatting, as HTML, instead of `text`, which is then not used. See below. |
 | `attachments` | New files: `[{"name": "a.pdf", "type": "application/pdf", "data": "…"}]`, with `data` in standard base64. An empty `name` becomes `attachment`, and a `type` that is not a media type `application/octet-stream`. |
 | `reply` | `{"mailbox": "mb_…", "message": "…"}`: the message this answers. It goes with `In-Reply-To` and `References` from that message, which is then marked answered. One gone from the server since is answered unthreaded. |
 | `carry` | `{"mailbox": "mb_…", "message": "…", "parts": ["2", "3"]}`: a message on the server whose parts, by `section`, go with this one as attachments — the one it forwards, or the draft it was opened from. |
@@ -886,9 +887,21 @@ leaves first, for at most two minutes.
 | `cancels` | `{"mailbox": "mb_…", "message": "…"}`: a message in Scheduled this one goes in place of. See below. |
 
 Mail goes from the email config's `email`, with its `sender_name`. emguio adds no `Re:`, quote or
-forwarded header: what `subject` and `text` say is what is sent. Attachments go in this order: the
-draft's, then those carried, then new ones. Together they may come to 25 MB; more answers
-`413 too_large`. The body may be up to 36 MB, base64 being a third larger than the files.
+forwarded header: what `subject` and the body say is what is sent. Attachments go in this order: the
+draft's, then those carried, then new ones. Together, with the images in `html`, they may come to
+25 MB; more answers `413 too_large`. The body may be up to 36 MB, base64 being a third larger than
+the files.
+
+`html` is sanitized as a message's HTML is when it is read: formatting, links, lists, tables and
+images stay, and scripts, forms and style sheets do not. It goes with a plain-text version made from
+it, or, with no formatting in it, as that alone. An image in it is one of:
+
+- `data:image/png;base64,…`, or `jpeg`, `gif` or `webp`: sent as a part of the message, shown in place.
+- `https://…` or `http://…`: left as it is.
+- An address of `/api/proxy`, as `html` has them when a message is read: put back to the image it
+  stands for.
+
+Any other is left out.
 
 Once it has gone, in the background, a copy is filed in the email config's Sent folder — unless,
 three seconds on, the server has filed one itself with that Message-ID — the message replied to
@@ -947,7 +960,7 @@ name anybody.
 `reply` answers, to thread it, and the parts `carry` names, which the draft holds from then on.
 `draft` is the copy on the server this replaces. `draft_id` is not used, and `parts` must be empty.
 
-`PUT` saves the draft `{draft}`: `to`, `cc`, `bcc`, `subject` and `text` as given, then the
+`PUT` saves the draft `{draft}`: `to`, `cc`, `bcc`, `subject` and `text` or `html` as given, then the
 attachments it holds that `parts` names, in that order — those not named are dropped — then the
 new `attachments`. `reply`, `carry`, `draft` and `draft_id` are not used.
 

@@ -81,6 +81,8 @@ Light or dark, or as your system is. Invented mail, captured from the real thing
 
 - New, reply, reply all and forward, sent through the account's outgoing server and kept in Drafts
   while being written.
+- Bold, italic, links, lists, quotes and pasted images. A reply or a forward keeps the look of the
+  mail it quotes, and a message with no formatting goes as plain text.
 - Send later, where the outgoing server can hold mail (FUTURERELEASE), as mailio can. Where the
   server shows held mail in a Scheduled folder, it can be changed or cancelled until it goes.
 

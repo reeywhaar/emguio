@@ -13,6 +13,7 @@ import type {
 import { Compose } from "@app/islands/app/Compose";
 import { Notice } from "@app/islands/app/Notice";
 import { Reader, subjectLook } from "@app/islands/app/Reader";
+import { editorIn, write } from "@app/test/editor";
 import { mount } from "@app/test/harness";
 import { later } from "@app/test/later";
 
@@ -697,17 +698,15 @@ describe("the reading pane", () => {
     expect(
       dialog.getByRole<HTMLInputElement>("textbox", { name: "Subject" }).value,
     ).toBe("Re: Quarterly numbers");
-    const text = dialog.getByRole<HTMLTextAreaElement>("textbox", {
-      name: "Message",
-    });
-    expect(text.value).toContain("> The numbers are in.");
-    fireEvent.change(text, { target: { value: `Thanks!${text.value}` } });
+    const body = await editorIn(dialog);
+    expect(body.innerHTML).toContain("<div>The numbers are in.</div>");
+    write(body, body.innerHTML.replace("<br>", "Thanks!"));
     fireEvent.click(dialog.getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(postSend).toHaveBeenCalledTimes(1));
-    const [config, body] = postSend.mock.calls[0] as [string, Outgoing];
+    const [config, sent] = postSend.mock.calls[0] as [string, Outgoing];
     expect(config).toBe("ec_1");
-    expect(body).toMatchObject({
+    expect(sent).toMatchObject({
       to: "Alice <alice@example.com>",
       subject: "Re: Quarterly numbers",
       reply: { mailbox: "mb_inbox", message: "m_1" },
@@ -715,8 +714,8 @@ describe("the reading pane", () => {
       draft: null,
       attachments: [],
     });
-    expect(body.text).toMatch(
-      /^Thanks!\n\nOn .*, Alice <alice@example.com> wrote:\n> The numbers are in.\n$/,
+    expect(sent.html).toMatch(
+      /^<div>Thanks!<\/div><div><br><\/div><div>On .*, Alice &lt;alice@example.com&gt; wrote:<\/div><blockquote type="cite"><div>The numbers are in.<\/div><\/blockquote>$/,
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     screen.getByText("Sent.");
@@ -827,40 +826,45 @@ describe("the reading pane", () => {
 
   // A forward carries the message's attachments; a refusal is said in the window, and what was
   // written stays to be sent again.
-  // A pasted screenshot is attached, named for when; text that comes with an image pastes too.
-  it("attaches an image pasted into the message", async () => {
+  // A pasted screenshot goes in the message, named for when; a file it has no place for is attached.
+  it("puts a pasted image in the message, and attaches another file", async () => {
     getMessage.mockResolvedValue(read({ seen: true }));
     open();
     await screen.findByRole("button", { name: "Reply" });
     fireEvent.keyDown(document.body, { key: "r" });
     const dialog = within(await screen.findByRole("dialog"));
-    const body = dialog.getByRole("textbox", { name: "Message" });
-    const shot = new File(["png"], "image.png", { type: "image/png" });
-    expect(
+    const body = await editorIn(dialog);
+    const run = vi.fn();
+    body.ownerDocument.execCommand = run;
+    const paste = (files: File[], text = "") =>
       fireEvent.paste(body, {
-        clipboardData: { files: [shot], types: ["Files"] },
-      }),
-    ).toBe(false);
-    within(dialog.getByRole("list", { name: "Attachments" })).getByText(
-      /^image-\d{4}-\d\d-\d\d-\d{6}\.png$/,
+        clipboardData: {
+          files,
+          getData: (type: string) => (type === "text/plain" ? text : ""),
+        },
+      });
+    paste([new File(["png"], "image.png", { type: "image/png" })]);
+    await waitFor(() =>
+      expect(run).toHaveBeenCalledWith(
+        "insertHTML",
+        false,
+        expect.stringMatching(
+          /^<img src="data:image\/png;base64,cG5n" alt="image-\d{4}-\d\d-\d\d-\d{6}\.png"/,
+        ),
+      ),
     );
-
-    const page = new File(["gif"], "logo.gif", { type: "image/gif" });
-    expect(
-      fireEvent.paste(body, {
-        clipboardData: { files: [page], types: ["Files", "text/plain"] },
-      }),
-    ).toBe(true);
-    within(dialog.getByRole("list", { name: "Attachments" })).getByText(
-      "logo.gif",
+    paste([new File(["pdf"], "menu.pdf", { type: "application/pdf" })]);
+    within(await dialog.findByRole("list", { name: "Attachments" })).getByText(
+      "menu.pdf",
     );
+    // A spreadsheet copies a picture of its cells beside them.
+    paste([new File(["png"], "cells.png", { type: "image/png" })], "1\t2");
+    expect(run).toHaveBeenLastCalledWith("insertText", false, "1\t2");
 
     fireEvent.click(dialog.getByRole("button", { name: "Discard" }));
     const sure = await screen.findAllByRole("button", { name: "Discard" });
     fireEvent.click(sure[sure.length - 1]!);
-    await waitFor(() =>
-      expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("forwards with its attachments, and keeps the window when the server says no", async () => {
@@ -917,10 +921,7 @@ describe("drafts", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
     const dialog = within(await screen.findByRole("dialog"));
-    const text = dialog.getByRole<HTMLTextAreaElement>("textbox", {
-      name: "Message",
-    });
-    fireEvent.change(text, { target: { value: `Thanks!${text.value}` } });
+    write(await editorIn(dialog), "<div>Thanks!</div>");
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     screen.getByText("Saved to Drafts.");
@@ -994,9 +995,7 @@ describe("drafts", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
     const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.change(dialog.getByRole("textbox", { name: "Message" }), {
-      target: { value: "Thanks!" },
-    });
+    write(await editorIn(dialog), "<div>Thanks!</div>");
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     screen.getByText(
@@ -1054,9 +1053,7 @@ describe("drafts", () => {
       open();
       fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
       const dialog = within(await screen.findByRole("dialog"));
-      fireEvent.change(dialog.getByRole("textbox", { name: "Message" }), {
-        target: { value: "Thanks!" },
-      });
+      write(await editorIn(dialog), "<div>Thanks!</div>");
       await vi.advanceTimersByTimeAsync(2000);
       await dialog.findByText("Saved");
       fireEvent.click(dialog.getByRole("button", { name: "Discard" }));
@@ -1090,9 +1087,7 @@ describe("drafts", () => {
     open();
     fireEvent.click(await screen.findByRole("button", { name: "Reply" }));
     const dialog = within(await screen.findByRole("dialog"));
-    fireEvent.change(dialog.getByRole("textbox", { name: "Message" }), {
-      target: { value: "Thanks!" },
-    });
+    write(await editorIn(dialog), "<div>Thanks!</div>");
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
     await screen.findByText("Discard this message?");
     expect(saved()).toHaveLength(1);

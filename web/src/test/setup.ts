@@ -24,6 +24,22 @@ if (typeof HTMLDialogElement !== "undefined") {
   HTMLDialogElement.prototype.close ??= close;
 }
 
+// Nor a frame's srcdoc, which it leaves empty: written in as the frame loads, before anybody asks.
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "load",
+    ({ target }) => {
+      if (!(target instanceof HTMLIFrameElement)) return;
+      const doc = target.contentDocument;
+      if (!target.srcdoc || !doc || doc.body?.hasChildNodes()) return;
+      doc.open();
+      doc.write(target.srcdoc);
+      doc.close();
+    },
+    true,
+  );
+}
+
 // Nor pointer capture, which a drag asks for and a test has no pointer to give.
 if (typeof HTMLElement !== "undefined") {
   HTMLElement.prototype.setPointerCapture ??= () => {};

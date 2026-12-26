@@ -219,3 +219,22 @@ func TestASectionPreviewReadsWhatWasCutOff(t *testing.T) {
 		t.Errorf("html = %q", got)
 	}
 }
+
+// What is sent keeps what a message read here may, with the images it quotes where they came
+// from rather than at this proxy, and without those only its writer could see.
+func TestWhatIsWrittenIsMadeFitToSend(t *testing.T) {
+	remote := func(src string) string {
+		return map[string]string{"/api/proxy?u=a": "https://cdn.example/a.png", "/api/proxy?u=b": "https://cdn.example/b.png"}[src]
+	}
+	got := Written(`<div onclick="x()"><b>Hi</b><script>x()</script> <a href="https://example.com/">there</a></div>`+
+		`<img src="/api/proxy?u=a" width="10"><img src="`+blank+`" data-src="/api/proxy?u=b">`+
+		`<img src="/api/email-configs/ec/parts/2" alt="mine"><img src="cid:gone"><img src="data:image/png;base64,iVBORw0KGgo=">`+
+		`<blockquote type="cite" style="position:fixed;margin:0 0 0 0.8em;padding-left:0.8em;border-left:2px solid #cccccc">Old</blockquote>`, remote)
+	want := `<div><b>Hi</b> <a href="https://example.com/">there</a></div>` +
+		`<img width="10" src="https://cdn.example/a.png"><img src="https://cdn.example/b.png">` +
+		`<img src="data:image/png;base64,iVBORw0KGgo=">` +
+		`<blockquote type="cite" style="margin: 0 0 0 0.8em; padding-left: 0.8em; border-left: 2px solid #cccccc">Old</blockquote>`
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

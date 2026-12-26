@@ -299,7 +299,8 @@ export type Outgoing = {
   cc: string;
   bcc: string;
   subject: string;
-  text: string;
+  /** As written; the server makes the text version, or sends that alone where it says all. */
+  html: string;
   /** Files from this device, base64. */
   attachments: { name: string; type: string; data: string }[];
   /** The message it answers: threaded under it, and marked answered. */

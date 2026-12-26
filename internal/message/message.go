@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -184,15 +185,31 @@ func partName(p *enmime.Part, at string) string {
 	return "part-" + at
 }
 
-// policy is what HTML from a message may keep: text formatting, tables and the presentational
+// policy is rules for a message read here, whose links open on their own and say nothing of
+// where they were opened from.
+var policy = func() *bluemonday.Policy {
+	p := rules()
+	p.RequireNoReferrerOnLinks(true)
+	p.AddTargetBlankToFullyQualifiedLinks(true)
+	return p
+}()
+
+// outgoing is rules for a message written here, its links as they were written.
+var outgoing = func() *bluemonday.Policy {
+	p := rules()
+	p.RequireNoFollowOnLinks(false)
+	return p
+}()
+
+// rules are what a message's HTML may keep: text formatting, tables and the presentational
 // attributes newsletters still lay themselves out with, inline styles for properties that cannot
 // load anything, links, and images. No script, no forms, no frames, no style sheets.
-var policy = func() *bluemonday.Policy {
+func rules() *bluemonday.Policy {
 	p := bluemonday.UGCPolicy()
 	p.AllowURLSchemes("http", "https", "mailto", "cid")
 	p.AllowDataURIImages()
-	p.RequireNoReferrerOnLinks(true)
-	p.AddTargetBlankToFullyQualifiedLinks(true)
+	// What says a quote answers a message, which clients fold away by.
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^cite$`)).OnElements("blockquote")
 	p.AllowElements("font", "center")
 	p.AllowAttrs("color", "face", "size").OnElements("font")
 	p.AllowAttrs("align", "valign", "width", "height", "bgcolor", "border",
@@ -212,7 +229,58 @@ var policy = func() *bluemonday.Policy {
 		"display", "float", "clear", "table-layout", "list-style-type", "opacity",
 	).Globally()
 	return p
-}()
+}
+
+// Written is HTML written here made fit to send: what a message read here may keep, and no more,
+// with its images where whoever gets it can see them. What is quoted or forwarded was read here
+// first, its remote images pointed at the proxy; remote says what such an address stands for,
+// empty for one that is not. An image that would be seen by nobody else is left out.
+func Written(in string, remote func(src string) string) string {
+	z := html.NewTokenizer(strings.NewReader(in))
+	var out strings.Builder
+	for {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			return outgoing.Sanitize(out.String())
+		}
+		raw := string(z.Raw())
+		if tt != html.StartTagToken && tt != html.SelfClosingTagToken {
+			out.WriteString(raw)
+			continue
+		}
+		t := z.Token()
+		if t.Data != "img" {
+			out.WriteString(raw)
+			continue
+		}
+		var src, later string
+		attrs := t.Attr[:0]
+		for _, a := range t.Attr {
+			switch a.Key {
+			case "src":
+				src = a.Val
+			case "data-src":
+				later = a.Val
+			default:
+				attrs = append(attrs, a)
+			}
+		}
+		if later != "" {
+			src = later
+		}
+		if was := remote(src); was != "" {
+			src = was
+		}
+		switch u, err := url.Parse(strings.TrimSpace(src)); {
+		case err != nil:
+			continue
+		case u.Scheme != "data" && u.Scheme != "http" && u.Scheme != "https":
+			continue
+		}
+		t.Attr = append(attrs, html.Attribute{Key: "src", Val: src})
+		out.WriteString(t.String())
+	}
+}
 
 // rewrite points the sanitized HTML's images where the reading pane can fetch them: a carried
 // image at its part, and a remote one at the proxy, or, held, at a blank image with the proxy's

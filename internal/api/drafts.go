@@ -65,7 +65,7 @@ func (s *Server) createDraft(w http.ResponseWriter, r *http.Request) {
 	d := store.Draft{
 		UserID:        u.ID,
 		EmailConfigID: c.ID,
-		DraftFields:   fieldsOf(&body),
+		DraftFields:   body.fields(),
 		InReplyTo:     wr.inReplyTo,
 		References:    wr.references,
 		Closed:        body.Close,
@@ -105,7 +105,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	size := 0
+	size := body.shown()
 	parts, err := s.store.DraftParts(r.Context(), d.ID, false)
 	if err != nil {
 		s.fail(w, r, err)
@@ -128,7 +128,7 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusRequestEntityTooLarge, CodeTooLarge, "Attachments come to more than 25 MB, which most mail servers will not take.")
 		return
 	}
-	saved, held, err := s.store.SaveDraft(r.Context(), u.ID, d.ID, fieldsOf(&body), body.Parts, add,
+	saved, held, err := s.store.SaveDraft(r.Context(), u.ID, d.ID, body.fields(), body.Parts, add,
 		s.store.Now().Add(mirror.DraftDelay), body.Close)
 	if err != nil {
 		s.fail(w, r, err)
@@ -199,8 +199,4 @@ func (s *Server) draftIn(w http.ResponseWriter, r *http.Request) (*store.Draft, 
 		return nil, false
 	}
 	return d, true
-}
-
-func fieldsOf(b *sendBody) store.DraftFields {
-	return store.DraftFields{To: b.To, Cc: b.Cc, Bcc: b.Bcc, Subject: b.Subject, Text: b.Text}
 }

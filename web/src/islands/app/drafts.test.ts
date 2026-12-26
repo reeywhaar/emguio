@@ -66,8 +66,9 @@ describe("a reply", () => {
     expect(d.to).toBe("Alice <alice@example.com>");
     expect(d.cc).toBe("");
     expect(d.subject).toBe("Re: Lunch");
-    expect(d.text).toBe(
-      `\n\nOn ${full(1_790_000_000)}, Alice <alice@example.com> wrote:\n> Pizza?\n>\n> Or sushi.\n`,
+    expect(d.html).toBe(
+      `<div><br></div><div><br></div><div>On ${full(1_790_000_000)}, Alice &lt;alice@example.com&gt; wrote:</div>` +
+        `<blockquote type="cite"><div>Pizza?</div><div><br></div><div>Or sushi.</div></blockquote>`,
     );
     expect(d.reply).toEqual({ mailbox: "mb_inbox", message: "7-1" });
   });
@@ -99,29 +100,36 @@ describe("a reply", () => {
     );
   });
 
-  it("is Re: once, and quotes the HTML of a message with no text", () => {
+  it("is Re: once, and quotes a message's HTML before its text", () => {
     const d = replyTo(
-      read({ subject: "RE: Lunch", text: "", html_text: "From the page." }),
+      read({ subject: "RE: Lunch", html: "<b>From the page.</b>" }),
       "ec_1",
       "misha@example.com",
       false,
     );
     expect(d.subject).toBe("RE: Lunch");
-    expect(d.text).toContain("> From the page.");
+    expect(d.html).toContain(
+      '<blockquote type="cite"><b>From the page.</b></blockquote>',
+    );
   });
 });
 
-it("a forward carries the text and the attachments, not the pictures the HTML shows", () => {
+it("a forward carries the message and its attachments", () => {
   const d = forwardOf(read(), "ec_1");
   expect(d.subject).toBe("Fwd: Lunch");
   expect(d.to).toBe("");
-  expect(d.text).toContain(
-    "---------- Forwarded message ----------\nFrom: Alice <alice@example.com>",
+  expect(d.html).toContain(
+    "<div>---------- Forwarded message ----------</div><div>From: Alice &lt;alice@example.com&gt;</div>",
   );
-  expect(d.text).toContain(
-    "Subject: Lunch\nTo: Misha <Misha@Example.com>, Robin <robin@example.com>",
+  expect(d.html).toContain(
+    "<div>Subject: Lunch</div><div>To: Misha &lt;Misha@Example.com&gt;, Robin &lt;robin@example.com&gt;</div>",
   );
-  expect(d.text).toContain("\n\nPizza?\n\nOr sushi.\n");
+  expect(d.html).toMatch(
+    /<div><br><\/div><div>Pizza\?<\/div><div><br><\/div><div>Or sushi\.<\/div>$/,
+  );
+  expect(forwardOf(read({ html: '<img src="/a">' }), "ec_1").html).toMatch(
+    /<div><br><\/div><img src="\/a">$/,
+  );
   expect(d.carry?.parts.map((p) => p.name)).toEqual(["menu.pdf"]);
 });
 
@@ -147,7 +155,7 @@ it("a draft kept holds its attachments from then on", () => {
   const saved = { ...forwardOf(read(), "ec_1"), files: [notes] };
   const now = {
     ...saved,
-    text: "typed meanwhile",
+    html: "typed meanwhile",
     files: [notes, late],
     carry: { ...saved.carry!, parts: [] },
   };
@@ -164,7 +172,7 @@ it("a draft kept holds its attachments from then on", () => {
   expect(d).toMatchObject({ id: "d_1", carry: null, draft: null });
   expect(d.held.map((h) => h.id)).toEqual(["dp_notes"]);
   expect(d.files).toEqual([late]);
-  expect(d.text).toBe("typed meanwhile");
+  expect(d.html).toBe("typed meanwhile");
 
   // The next save keeps what it holds, and the file added meanwhile after it.
   const again = settled(d, d, {
@@ -194,7 +202,7 @@ it("a draft opened again has what it had, its Bcc too, and replaces itself", () 
     cc: "kim@example.com, Alice <alice@example.com>",
     bcc: "secret@example.com",
     subject: "Lunch",
-    text: "Pizza?\n\nOr sushi.\n",
+    html: "<div>Pizza?</div><div><br></div><div>Or sushi.</div>",
     draft: { mailbox: "mb_drafts", message: "9-100" },
   });
   expect(d.carry?.parts.map((p) => p.name)).toEqual(["menu.pdf"]);

@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"mime"
 	"net/http"
@@ -34,6 +35,8 @@ type sendBody struct {
 	Bcc     string `json:"bcc"`
 	Subject string `json:"subject"`
 	Text    string `json:"text"`
+	// HTML is the message written with formatting, instead of Text, which is then made from it.
+	HTML string `json:"html"`
 	// Attachments are files from the writer's own device.
 	Attachments []attachmentBody `json:"attachments"`
 	// Reply is the message this answers: it is threaded under it, and marked answered.
@@ -54,6 +57,18 @@ type sendBody struct {
 	// Cancels is a message in Scheduled this one goes in place of, cancelled before it goes.
 	Cancels *messageRef `json:"cancels"`
 }
+
+// fields are what is typed, the HTML made fit to send.
+func (b *sendBody) fields() store.DraftFields {
+	f := store.DraftFields{To: b.To, Cc: b.Cc, Bcc: b.Bcc, Subject: b.Subject, Text: b.Text}
+	if b.HTML != "" {
+		f.Text, f.HTML = "", message.Written(b.HTML, proxied)
+	}
+	return f
+}
+
+// shown is about how much the images in the HTML come to: they are nearly all of it, as base64.
+func (b *sendBody) shown() int { return base64.StdEncoding.DecodedLen(len(b.HTML)) }
 
 type attachmentBody struct {
 	Name string `json:"name"`
@@ -141,10 +156,12 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 	if !until.IsZero() {
 		date = until
 	}
+	f := body.fields()
 	m := compose.Mail{
 		From:        mail.Address{Name: c.SenderName, Address: c.Email},
-		Subject:     body.Subject,
-		Text:        body.Text,
+		Subject:     f.Subject,
+		Text:        f.Text,
+		HTML:        f.HTML,
 		Attachments: wr.files,
 		InReplyTo:   wr.inReplyTo,
 		References:  wr.references,
@@ -173,11 +190,11 @@ func (s *Server) sendMessage(w http.ResponseWriter, r *http.Request) {
 		Host: out.Host, Port: out.Port, TLS: out.TLS, Username: out.Username, Password: out.Password,
 	}, c.Email, built.Recipients, bytes.NewReader(built.Raw), until)
 	whose := []any{"user", u.ID, "email_config", c.ID, "host", out.Host}
-	var f *connect.Failure
+	var failed *connect.Failure
 	switch {
-	case errors.As(err, &f):
-		s.log.Warn("message not sent", append(whose, "why", f.Sentence)...)
-		refuse(w, http.StatusBadGateway, CodeUnreachable, f.Sentence)
+	case errors.As(err, &failed):
+		s.log.Warn("message not sent", append(whose, "why", failed.Sentence)...)
+		refuse(w, http.StatusBadGateway, CodeUnreachable, failed.Sentence)
 		return
 	case err != nil:
 		s.fail(w, r, err)
@@ -315,7 +332,7 @@ func (s *Server) gather(w http.ResponseWriter, r *http.Request, c *store.EmailCo
 		}
 	}
 
-	size := 0
+	size := body.shown()
 	byID := map[string]store.DraftPart{}
 	for _, p := range parts {
 		byID[p.ID] = p

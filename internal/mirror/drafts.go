@@ -138,6 +138,7 @@ func (m *Mirror) writeDraft(ctx context.Context, d *store.Draft) error {
 		From:       mail.Address{Name: c.SenderName, Address: c.Email},
 		Subject:    d.Subject,
 		Text:       d.Text,
+		HTML:       d.HTML,
 		InReplyTo:  d.InReplyTo,
 		References: d.References,
 		Date:       m.store.Now(),

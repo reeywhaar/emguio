@@ -303,6 +303,19 @@ func (s *Server) proxyURL(remote string) string {
 	}.Encode()
 }
 
+// proxied is the remote image an address of the proxy's stands for, empty for any other address.
+func proxied(src string) string {
+	u, err := url.Parse(src)
+	if err != nil || u.Host != "" || u.Path != "/api/proxy" {
+		return ""
+	}
+	remote, err := base64.RawURLEncoding.DecodeString(u.Query().Get("u"))
+	if err != nil {
+		return ""
+	}
+	return string(remote)
+}
+
 // webClient fetches the addresses messages name, through the same screen as every mail server: a
 // message naming an address inside the network gets nothing from it.
 func webClient(c *connect.Connector) *http.Client {

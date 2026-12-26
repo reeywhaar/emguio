@@ -45,6 +45,8 @@ type DraftFields struct {
 	To, Cc, Bcc string
 	Subject     string
 	Text        string
+	// HTML is what is written instead of Text, made fit to send already.
+	HTML string
 }
 
 // DraftPart is a file a draft carries. Data is read only where it is asked for.
@@ -57,7 +59,7 @@ type DraftPart struct {
 }
 
 const draftColumns = `id, user_id, email_config_id, to_field, cc_field, bcc_field, subject, body,
-  reply_mailbox, reply_message, in_reply_to, refs, kept_mailbox, kept_message, version, written,
+  html, reply_mailbox, reply_message, in_reply_to, refs, kept_mailbox, kept_message, version, written,
   due_at, attempts, closed, problem, created_at, updated_at`
 
 func scanDraft(sc interface{ Scan(...any) error }) (*Draft, error) {
@@ -67,7 +69,7 @@ func scanDraft(sc interface{ Scan(...any) error }) (*Draft, error) {
 		due, created, updated int64
 	)
 	if err := sc.Scan(&d.ID, &d.UserID, &d.EmailConfigID, &d.To, &d.Cc, &d.Bcc, &d.Subject, &d.Text,
-		&d.ReplyMailbox, &d.ReplyMessage, &d.InReplyTo, &refs, &d.KeptMailbox, &d.KeptMessage,
+		&d.HTML, &d.ReplyMailbox, &d.ReplyMessage, &d.InReplyTo, &refs, &d.KeptMailbox, &d.KeptMessage,
 		&d.Version, &d.Written, &due, &d.Attempts, &d.Closed, &d.Problem, &created, &updated); err != nil {
 		return nil, err
 	}
@@ -102,10 +104,10 @@ func (s *Store) CreateDraft(ctx context.Context, d Draft, parts []DraftPart, due
 	}
 	d.ID, d.Version, d.DueAt, d.CreatedAt, d.UpdatedAt = ids.New(ids.Draft, now.UnixMilli()), 1, due, now, now
 	if _, err := tx.ExecContext(ctx, `INSERT INTO drafts (id, user_id, email_config_id, to_field,
-  cc_field, bcc_field, subject, body, reply_mailbox, reply_message, in_reply_to, refs,
+  cc_field, bcc_field, subject, body, html, reply_mailbox, reply_message, in_reply_to, refs,
   kept_mailbox, kept_message, closed, due_at, created_at, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		d.ID, d.UserID, d.EmailConfigID, d.To, d.Cc, d.Bcc, d.Subject, d.Text, d.ReplyMailbox,
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.ID, d.UserID, d.EmailConfigID, d.To, d.Cc, d.Bcc, d.Subject, d.Text, d.HTML, d.ReplyMailbox,
 		d.ReplyMessage, d.InReplyTo, strings.Join(d.References, " "), d.KeptMailbox, d.KeptMessage,
 		d.Closed, unix(due), unix(now), unix(now)); err != nil {
 		return nil, nil, fmt.Errorf("create draft: %w", err)
@@ -134,10 +136,10 @@ func (s *Store) SaveDraft(ctx context.Context, userID, id string, f DraftFields,
 		due = now
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE drafts SET to_field = ?, cc_field = ?, bcc_field = ?,
-  subject = ?, body = ?, version = version + 1, closed = ?, updated_at = ?,
+  subject = ?, body = ?, html = ?, version = version + 1, closed = ?, updated_at = ?,
   due_at = CASE WHEN due_at > 0 AND due_at < ? THEN due_at ELSE ? END
   WHERE id = ? AND user_id = ?`,
-		f.To, f.Cc, f.Bcc, f.Subject, f.Text, closed, unix(now), unix(due), unix(due), id, userID)
+		f.To, f.Cc, f.Bcc, f.Subject, f.Text, f.HTML, closed, unix(now), unix(due), unix(due), id, userID)
 	if err != nil {
 		return nil, nil, fmt.Errorf("save draft: %w", err)
 	}

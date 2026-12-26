@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jhillyerd/enmime/v2"
 
 	"emguio/internal/connect"
 	"emguio/internal/connect/connecttest"
@@ -243,5 +246,34 @@ func TestAHeldMessageIsCancelledForItsEditToGo(t *testing.T) {
 		"cancels":{"mailbox":%q,"message":"7-4"}}`, boxes["INBOX"]))
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("cancelling a message in INBOX = %s", resp.Status)
+	}
+}
+
+// A message with formatting goes as HTML with a text version, the remote images it quotes at
+// their own addresses; a draft of it keeps it as it is to be sent.
+func TestAMessageWithFormattingGoesAsHTML(t *testing.T) {
+	c, cfg, _, box, fake := withOutbox(t)
+	const page = `{"to":"alice@example.com","subject":"Fwd: News","text":"ignored","html":"<div><b>Look</b></div><img src=\"/api/proxy?s=x&amp;u=aHR0cHM6Ly9jZG4uZXhhbXBsZS9hLnBuZw\"><script>x()</script>"}`
+	resp := c.do("POST", "/api/email-configs/"+cfg+"/send", page)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("send = %s %v", resp.Status, c.json(resp))
+	}
+	env, err := enmime.ReadEnvelope(bytes.NewReader(box.Sent()[0].Data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const written = `<div><b>Look</b></div><img src="https://cdn.example/a.png">`
+	if !strings.Contains(env.HTML, strings.TrimSuffix(written, ">")) || strings.Contains(env.HTML, "script") || strings.TrimSpace(env.Text) != "Look" {
+		t.Errorf("html = %s\ntext = %q", env.HTML, env.Text)
+	}
+
+	got := c.json(c.do("POST", "/api/email-configs/"+cfg+"/drafts", page))
+	d, err := fake.store.MirrorDraft(context.Background(), got["id"].(string))
+	if err != nil || d.HTML != written || d.Text != "" {
+		t.Errorf("draft = %+v, %v", d, err)
+	}
+	c.do("PUT", "/api/email-configs/"+cfg+"/drafts/"+d.ID, `{"html":"<i>Again</i><form>x</form>"}`)
+	if d, err = fake.store.MirrorDraft(context.Background(), d.ID); err != nil || d.HTML != "<i>Again</i>x" {
+		t.Errorf("saved again = %+v, %v", d, err)
 	}
 }

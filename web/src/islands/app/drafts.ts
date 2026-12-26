@@ -8,6 +8,7 @@ import type {
   ReadMessage,
 } from "@app/api/types";
 import { full } from "@app/format";
+import { htmlOf, quote } from "@app/html";
 
 /**
  * A message being written: one at a time, for the whole island, so the reading pane can start a
@@ -20,7 +21,8 @@ export type Draft = {
   cc: string;
   bcc: string;
   subject: string;
-  text: string;
+  /** What is written, empty for nothing. */
+  html: string;
   /** Files from this device, not yet kept in emguio. */
   files: File[];
   /** The message it answers. */
@@ -74,7 +76,7 @@ export const blank = (config: string): Draft => ({
   cc: "",
   bcc: "",
   subject: "",
-  text: "",
+  html: "",
   files: [],
   reply: null,
   carry: null,
@@ -118,13 +120,16 @@ function prefixed(prefix: string, already: RegExp, subject: string) {
   return already.test(subject) ? subject : `${prefix} ${subject}`.trim();
 }
 
-/** The message's text, or its HTML as text, which is what is quoted and passed on. */
-const textOf = (m: ReadMessage) => (m.text || m.html_text).replace(/\s+$/, "");
+/** The message as it is quoted, passed on and written on: its HTML, or its text as HTML. */
+const bodyOf = (m: ReadMessage) => m.html || htmlOf(m.text.replace(/\s+$/, ""));
+
+/** A blank line to write on, and one between that and what follows. */
+const above = "<div><br></div><div><br></div>";
 
 /**
  * A reply: to where the sender asks replies to go, or with all, to everybody else it went to as
- * well — never to self. One's own message, in Sent say, is replied to its recipients. The text
- * starts empty above the quote, where the cursor goes.
+ * well — never to self. One's own message, in Sent say, is replied to its recipients. It starts
+ * empty above the quote, where the cursor goes.
  */
 export function replyTo(
   m: ReadMessage,
@@ -137,22 +142,18 @@ export function replyTo(
   const sender = m.reply_to.length > 0 ? m.reply_to : [m.from];
   const to = only(mine ? m.to : all ? [...sender, ...m.to] : sender, [me]);
   const cc = all ? only(m.cc, [me, ...to]) : [];
-  const said = m.sent ?? m.date;
-  const quoted = textOf(m)
-    .split("\n")
-    .map((line) => (line ? `> ${line}` : ">"))
-    .join("\n");
+  const said = `On ${full(m.sent ?? m.date)}, ${typed(m.from)} wrote:`;
   return {
     ...blank(config),
     to: to.map(typed).join(", "),
     cc: cc.map(typed).join(", "),
     subject: prefixed("Re:", /^(re|aw|sv|antw)\s*:/i, m.subject),
-    text: `\n\nOn ${full(said)}, ${typed(m.from)} wrote:\n${quoted}\n`,
+    html: `${above}${htmlOf(said)}${quote(bodyOf(m))}`,
     reply: { mailbox: m.mailbox, message: m.id },
   };
 }
 
-/** A forward: the message's text below a line saying what it was, and its attachments with it. */
+/** A forward: the message below a line saying what it was, and its attachments with it. */
 export function forwardOf(m: ReadMessage, config: string): Draft {
   const head = [
     "---------- Forwarded message ----------",
@@ -165,7 +166,7 @@ export function forwardOf(m: ReadMessage, config: string): Draft {
   return {
     ...blank(config),
     subject: prefixed("Fwd:", /^(fwd?|fw)\s*:/i, m.subject),
-    text: `\n\n${head.join("\n")}\n\n${textOf(m)}\n`,
+    html: `${above}${htmlOf(`${head.join("\n")}\n\n`)}${bodyOf(m)}`,
     carry: {
       mailbox: m.mailbox,
       message: m.id,
@@ -190,7 +191,7 @@ export function resumed(m: ReadMessage, config: string): Draft {
     cc: m.cc.map(typed).join(", "),
     bcc: m.bcc.map(typed).join(", "),
     subject: m.subject,
-    text: m.text || m.html_text,
+    html: m.html || htmlOf(m.text),
     carry: { ...at, parts: m.parts.filter((p) => p.listed) },
     draft: at,
   };
@@ -224,7 +225,7 @@ export function differs(a: Draft, b: Draft): boolean {
     a.cc !== b.cc ||
     a.bcc !== b.bcc ||
     a.subject !== b.subject ||
-    a.text !== b.text ||
+    a.html !== b.html ||
     a.files.length !== b.files.length ||
     a.files.some((f, i) => f !== b.files[i]) ||
     parts(a) !== parts(b)

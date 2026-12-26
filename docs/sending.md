@@ -24,6 +24,35 @@ way to its settings.
 outgoing server's box. Without one it is the address alone. The SMTP envelope's sender is the
 address.
 
+## A message is written with formatting, and goes as plain text when it has none
+
+The window writes HTML: bold, italic, underline, links, lists and quotes, from a row of buttons or
+the browser's keys, with ⌘K for a link. It goes as HTML with a text version the server makes from
+it: quotes under `>`, items under `-` or their number, a link's address after its words. A message
+whose text says all it does — lines, quotes, links that are their own words — goes as that text
+alone, so a plain answer to a plain message stays one, on a mailing list too.
+
+The browser edits the HTML itself, with `contenteditable` and `document.execCommand`. The
+standards call the second obsolete and every browser has it; an editor of one's own, or a library
+of one, is a great deal of code for eight buttons.
+
+**It is written in a frame, for what it quotes.** A stranger wrote that, and the reading pane does
+not let it into the page either. The frame's policy, `default-src 'none'`, is what stops it running
+anything, and its sandbox allows scripts: Safari drops the listeners this page puts on a frame
+that may run none, and nothing typed would be heard. A message that brings its own looks — a
+newsletter's tables and colors — is written on white, which it was made for; any other in the
+theme's colors, which are left out of what is sent.
+
+**The server sanitizes it again, whatever the browser did**, by the rules for a message that is
+read, before it is kept or sent. Pasting keeps the structure of what was copied and none of its
+fonts and colors.
+
+**Images in the message go with it.** They travel in the HTML as `data:` addresses, which few mail
+clients show, so each becomes a part of the message that the HTML names by `cid:`. Those a message
+quotes from the one it answers are fetched as the window opens, since that one can be moved or
+deleted while this is written. A remote image it quotes was read here through the proxy, and goes
+back to its own address.
+
 ## Attachments travel in the request, base64
 
 The API takes JSON and nothing else, which is half of what keeps another site from posting to it,
@@ -31,10 +60,11 @@ so files come as base64 in the body: up to 25 MB of them, which most mail server
 more than, in a request of up to 36 MB. A file goes with the first save of a draft, and emguio
 holds it from then on.
 
-An image pasted into the message, a screenshot most often, is attached: a message is written as
-plain text, which has nowhere to put one. A browser names every pasted image `image.png`, so it is
-named for when it was pasted, like `image-2026-11-15-143005.png`. Text pasted with it, as a web
-page copies, goes into the message as well.
+An image pasted or dropped into the message, a screenshot most often, goes in it where the cursor
+is, if it is a PNG, JPEG, GIF or WebP; any other file is attached. A browser names every pasted
+image `image.png`, so it is named for when it was pasted, like `image-2026-11-15-143005.png`. A
+picture that comes with text, as a spreadsheet copies its cells, is left: the text is what was
+copied. Images in the message count towards the 25 MB.
 
 ## A reply is threaded, and its original marked answered
 
@@ -47,15 +77,15 @@ Who a reply goes to is worked out in the window, where it can still be changed: 
 asks replies to go (`Reply-To`), else the sender; to all, everybody else it went to as well, Cc
 staying Cc; never the writer's own address. One's own message, in Sent say, is replied to its
 recipients. The subject gains `Re:` once, however many replies it has been through in other
-clients — `RE:`, `AW:`, `SV:` count. The quote is the message's text, or its HTML as text when it
-has none, each line under `>`, with the cursor above it.
+clients — `RE:`, `AW:`, `SV:` count. The quote is the message's HTML, or its text when it has none,
+with the cursor above it.
 
 ## A forward carries the original's attachments
 
-A forward's text is the original's below a line saying it was forwarded and from whom, and its
-attachments go with it: the window lists them, any can be taken off, and the server fetches each
-from the mail server by its section as it builds the message. The images an HTML message shows
-in place are not attachments, and are not carried.
+A forward is the original, as it looks here, below a line saying it was forwarded and from whom, and
+its attachments go with it: the window lists them, any can be taken off, and the server fetches
+each from the mail server by its section as it builds the message. The images an HTML message shows
+in place are not attachments, and go in place.
 
 ## A message can be sent later, held by the outgoing server
 
@@ -117,8 +147,8 @@ once. Sending names the draft: it is not written while the message goes out, and
 it goes from here and its copy from Drafts, along with the copy filed in Sent. A draft nobody has
 saved for a week — a window left open, or one whose server would not take it — is swept.
 
-In Drafts a message opens with Edit draft rather than Reply and Forward: its fields, text and
-attachments back in the window, kept here again at the first save and written in place of itself.
+In Drafts a message opens with Edit draft rather than Reply and Forward: its fields, what it says
+and its attachments back in the window, kept here again at the first save and written in place of itself.
 A reply opened again is threaded as it was, from the draft's own `In-Reply-To` and `References`;
 its original is not marked answered, since only the window that began the reply knew where that
 is.

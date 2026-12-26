@@ -232,6 +232,54 @@ export const GripMark = () => (
   </Mark>
 );
 
+export const BoldMark = () => (
+  <Mark>
+    <path d="M4.5 2.5h4a2.6 2.6 0 0 1 0 5.2h-4zM4.5 7.7h4.7a2.9 2.9 0 0 1 0 5.8H4.5z" />
+  </Mark>
+);
+
+export const ItalicMark = () => (
+  <Mark>
+    <path d="M6.5 2.5h5M4.5 13.5h5M9 2.5l-2 11" />
+  </Mark>
+);
+
+export const UnderlineMark = () => (
+  <Mark>
+    <path d="M4.5 2v5a3.5 3.5 0 0 0 7 0V2M3.5 13.8h9" />
+  </Mark>
+);
+
+export const LinkMark = () => (
+  <Mark>
+    <path d="M6.8 9.2a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.8.8M9.2 6.8a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.8-.8" />
+  </Mark>
+);
+
+export const BulletsMark = () => (
+  <Mark>
+    <path d="M6 3.5h8M6 8h8M6 12.5h8M2.5 3.5h.01M2.5 8h.01M2.5 12.5h.01" />
+  </Mark>
+);
+
+export const NumbersMark = () => (
+  <Mark>
+    <path d="M7 3.5h7M7 8h7M7 12.5h7M2 2.5l1-.5v3.5M2 10.8c.3-1.2 2.2-1 2 .2-.1.7-2 1.3-2 2.5h2.2" />
+  </Mark>
+);
+
+export const QuoteMark = () => (
+  <Mark>
+    <path d="M2.5 2.5v11M6 4.5h7.5M6 8h7.5M6 11.5h5" />
+  </Mark>
+);
+
+export const PlainMark = () => (
+  <Mark>
+    <path d="M4 3h8.5M8.2 3 7 9M5.5 13.5H8M10.5 10.5l3 3m0-3-3 3" />
+  </Mark>
+);
+
 export const ChevronMark = () => (
   <Mark>
     <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />

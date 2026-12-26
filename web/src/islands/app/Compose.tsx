@@ -24,9 +24,11 @@ import { Button } from "@app/components/Button";
 import { useConfirm } from "@app/components/Confirm";
 import { Dialog } from "@app/components/Dialog";
 import { Field } from "@app/components/Field";
-import { fieldLook, TextField } from "@app/components/TextField";
+import { RichText } from "@app/components/RichText";
+import { TextField } from "@app/components/TextField";
 import { Cross } from "@app/components/icons";
-import { full, size, stamp } from "@app/format";
+import { full, size } from "@app/format";
+import { dataURL, embedded } from "@app/html";
 import { useAsk } from "@app/islands/app/ask";
 import {
   differs,
@@ -195,10 +197,10 @@ function Writer({ start, open }: { start: Draft; open: boolean }) {
     return () => window.removeEventListener("beforeunload", stay);
   }, [open, changed, saving, send.isSuccess]);
 
-  const text = useRef<HTMLTextAreaElement>(null);
+  // The images it quotes are had now: the message they are in may not be there when this goes.
   useEffect(() => {
-    if (start.reply) text.current?.setSelectionRange(0, 0);
-  }, [start.reply]);
+    embedded(start.html).catch(() => {});
+  }, [start.html]);
 
   // Closing has what is written put in Drafts, and asks only when it cannot be kept at all.
   const close = async () => {
@@ -290,7 +292,8 @@ function Writer({ start, open }: { start: Draft; open: boolean }) {
     const total =
       draft.files.reduce((n, f) => n + f.size, 0) +
       draft.held.reduce((n, h) => n + h.size, 0) +
-      (draft.carry?.parts ?? []).reduce((n, p) => n + p.size, 0);
+      (draft.carry?.parts ?? []).reduce((n, p) => n + p.size, 0) +
+      (draft.html.length * 3) / 4;
     if (total > LIMIT) {
       setProblem(
         "Attachments come to more than 25 MB, which most mail servers will not take.",
@@ -446,7 +449,7 @@ function Writer({ start, open }: { start: Draft; open: boolean }) {
     >
       <form
         id={form}
-        className="flex flex-1 flex-col gap-2"
+        className="flex flex-col gap-2"
         onSubmit={submit}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
@@ -498,38 +501,23 @@ function Writer({ start, open }: { start: Draft; open: boolean }) {
             onChange={(e) => edit({ subject: e.target.value })}
           />
         </Field>
-        {/* The message takes what the fields leave of the window. */}
-        <label className="flex min-h-0 flex-1 flex-col gap-1">
-          <span className="sr-only">Message</span>
-          <textarea
-            ref={text}
-            value={draft.text}
-            onChange={(e) => edit({ text: e.target.value })}
-            onPaste={(e) => {
-              const pasted = [...e.clipboardData.files].map(named);
-              if (pasted.length === 0) return;
-              // Text that comes with it, as from a web page, goes in as well.
-              if (!e.clipboardData.types.includes("text/plain")) {
-                e.preventDefault();
-              }
-              setDraft((d) => ({ ...d, files: [...d.files, ...pasted] }));
-            }}
-            data-autofocus={start.reply || start.draft ? true : undefined}
-            className={`${fieldLook} min-h-24 flex-1 resize-none py-2 leading-relaxed`}
-          />
-        </label>
       </form>
+      {/* The message takes what the fields leave of the window. */}
+      <div className="flex flex-1 flex-col pt-2">
+        <RichText
+          name="Message"
+          start={start.html}
+          focus={Boolean(start.reply || start.draft)}
+          onChange={(html) => edit({ html })}
+          onFiles={(files) =>
+            setDraft((d) => ({ ...d, files: [...d.files, ...files] }))
+          }
+          onSubmit={submit}
+          onEscape={close}
+        />
+      </div>
     </Dialog>
   );
-}
-
-/** A pasted image is "image.png", whatever it shows: it is named for when it was pasted instead. */
-function named(file: File): File {
-  const generic = /^image(\.\w+)$/.exec(file.name);
-  if (!generic) return file;
-  return new File([file], `image-${stamp(new Date())}${generic[1]}`, {
-    type: file.type,
-  });
 }
 
 /**
@@ -626,12 +614,12 @@ async function outgoing(d: Draft, close: boolean): Promise<Outgoing> {
     cc: d.cc,
     bcc: d.bcc,
     subject: d.subject,
-    text: d.text,
+    html: await embedded(d.html),
     attachments: await Promise.all(
       d.files.map(async (f) => ({
         name: f.name,
         type: f.type || "application/octet-stream",
-        data: await base64(f),
+        data: (await dataURL(f)).replace(/^[^,]*,/, ""),
       })),
     ),
     reply: d.reply,
@@ -646,16 +634,4 @@ async function outgoing(d: Draft, close: boolean): Promise<Outgoing> {
     parts: d.held.map((h) => h.id),
     close,
   };
-}
-
-function base64(f: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      const url = String(reader.result);
-      resolve(url.slice(url.indexOf(",") + 1));
-    });
-    reader.addEventListener("error", () => reject(reader.error));
-    reader.readAsDataURL(f);
-  });
 }

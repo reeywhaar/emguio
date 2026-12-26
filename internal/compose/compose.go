@@ -22,6 +22,9 @@ type Mail struct {
 	To, Cc, Bcc []mail.Address
 	Subject     string
 	Text        string
+	// HTML is what was written with formatting, instead of Text: it is sent with a text version
+	// made from it, or as that alone where the text says all of it.
+	HTML        string
 	Attachments []Attachment
 	// InReplyTo and References thread a reply under what it answers, in every client that
 	// threads.
@@ -58,6 +61,12 @@ func Build(m Mail) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
+	w := &written{text: m.Text}
+	if m.HTML != "" {
+		if w, err = parts(m.HTML, id); err != nil {
+			return nil, err
+		}
+	}
 	b := enmime.Builder().
 		From(m.From.Name, m.From.Address).
 		ToAddrs(m.To).
@@ -65,9 +74,14 @@ func Build(m Mail) (*Built, error) {
 		BCCAddrs(m.Bcc).
 		Subject(strings.Join(strings.Fields(m.Subject), " ")).
 		Date(m.Date).
-		// Text lines end in CRLF on the wire, whatever the browser sent.
-		Text([]byte(strings.ReplaceAll(strings.ReplaceAll(m.Text, "\r\n", "\n"), "\n", "\r\n"))).
+		Text(wire(w.text)).
 		Header("Message-ID", id)
+	if w.html != "" {
+		b = b.HTML(wire(w.html))
+		for _, i := range w.images {
+			b = b.AddInline(i.Data, i.Type, i.Name, i.cid)
+		}
+	}
 	if m.InReplyTo != "" {
 		b = b.Header("In-Reply-To", m.InReplyTo)
 	}
@@ -99,7 +113,7 @@ func Build(m Mail) (*Built, error) {
 		return nil, fmt.Errorf("compose: %w", err)
 	}
 	out := &Built{Raw: raw.Bytes(), ID: id}
-	// After the text, in a multipart/mixed.
+	// After what is written, one part of a multipart/mixed whatever it is made of.
 	for i := range m.Attachments {
 		out.Parts = append(out.Parts, strconv.Itoa(i+2))
 	}
@@ -109,6 +123,11 @@ func Build(m Mail) (*Built, error) {
 		}
 	}
 	return out, nil
+}
+
+// wire is text as it goes out: its lines end in CRLF, whatever the browser sent.
+func wire(s string) []byte {
+	return []byte(strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n"))
 }
 
 // joined is addresses as a header holds them, names encoded where they need it.

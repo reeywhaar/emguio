@@ -39,6 +39,7 @@ var all = []Migration{
 	sealKeys,
 	readOnJunk,
 	sessionIP,
+	draftHTML,
 }
 
 // exec runs a statement block as one migration.
