@@ -140,7 +140,7 @@ export class Browser {
   /** Navigates and waits for the island to have rendered something. */
   async open(path) {
     // The page being left is marked, or its island, still drawn, would pass for the new one's.
-    await this.eval("(window.__left = true)").catch(() => {});
+    await this.eval("(window.__left = true)").catch(() => { });
     await this.send("Page.navigate", { url: this.base + path });
     await waitFor(async () => {
       const value = await this.eval(
@@ -153,11 +153,10 @@ export class Browser {
   /** Navigates to a page that is not an island, and waits for it to have loaded. */
   async load(url) {
     await this.send("Page.navigate", { url });
-    await waitFor(async () =>
-      (await this.eval("document.readyState")) === "complete"
-        ? true
-        : undefined,
-    );
+    await waitFor(async () => {
+      const res = (await this.eval("document.readyState"))
+      return res === "complete" ? true : undefined
+    });
   }
 
   async eval(expression) {
@@ -166,10 +165,11 @@ export class Browser {
       awaitPromise: true,
       returnByValue: true,
     });
-    if (exceptionDetails)
+    if (exceptionDetails) {
       throw new Error(
         exceptionDetails.exception?.description ?? exceptionDetails.text,
       );
+    }
     return result.value;
   }
 
