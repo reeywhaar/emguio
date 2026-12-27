@@ -19,6 +19,7 @@ jobs:
   # pulls. This gate is the whole reason a push trigger is safe.
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 4
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -46,7 +47,7 @@ jobs:
       # Deliberately with no frontend build present: the bundle is read at startup, so a
       # missing one is the placeholder rather than a compile error.
       - name: Test the backend
-        run: go test ./...
+        run: go test -timeout 1m ./...
 
       - name: Set up Node
         # `current` rather than a pinned major: the image pins node:26 because a build that
@@ -84,6 +85,7 @@ jobs:
   publish:
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: write
@@ -167,6 +169,7 @@ jobs:
     # told that a commit you just superseded was cancelled is noise.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 2
     permissions: {}
 
     # The secrets context is not available to `if`, so the presence check goes through env.

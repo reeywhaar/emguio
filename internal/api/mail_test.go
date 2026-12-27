@@ -648,7 +648,12 @@ func TestTheEventStreamSpacesChangesOut(t *testing.T) {
 
 	me := c.json(c.do("GET", "/api/auth/me", ""))["id"].(string)
 	st.Notify(me)
-	first := <-events
+	var first time.Time
+	select {
+	case first = <-events:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no event arrived")
+	}
 	for range 3 {
 		time.Sleep(10 * time.Millisecond)
 		st.Notify(me)

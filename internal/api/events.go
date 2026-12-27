@@ -38,6 +38,13 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Watched before the stream says it is open: whoever hears that counts on every change after.
+	user := userOf(r).ID
+	changes, stop := s.store.Watch(user)
+	defer stop()
+	busy, stopBusy := s.store.WatchBusy(user)
+	defer stopBusy()
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	// Nginx buffers a proxied response by default, which holds every event until the stream
@@ -45,12 +52,6 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	flusher.Flush()
-
-	user := userOf(r).ID
-	changes, stop := s.store.Watch(user)
-	defer stop()
-	busy, stopBusy := s.store.WatchBusy(user)
-	defer stopBusy()
 
 	beat := time.NewTicker(ping)
 	defer beat.Stop()
